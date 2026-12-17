@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hostel Maintenance Desk: three directions</title>
+<style>
+  :root { --page:#eef0f3; --ink:#15181d; --muted:#5a6270; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header.top { max-width:1200px; margin:0 auto; padding:32px 16px 8px; }
+  header.top h1 { margin:0 0 6px; font-size:26px; letter-spacing:-.01em; }
+  header.top p { margin:0; color:var(--muted); max-width:70ch; }
+  .grid { max-width:1200px; margin:0 auto; padding:16px; display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); }
+  .dir { background:#fff; border-radius:14px; padding:18px; border:1px solid #dde1e7; }
+  .dir h2 { margin:0; font-size:19px; }
+  .dir .why { margin:4px 0 12px; color:var(--muted); font-size:14px; }
+  .spec { font-size:13px; margin:12px 0 0; display:grid; grid-template-columns:88px 1fr; gap:4px 10px; }
+  .spec dt { color:var(--muted); }
+  .spec dd { margin:0; }
+  .risk { margin-top:10px; font-size:13px; padding:8px 10px; border-radius:8px; background:#fff6e6; color:#6b4a00; }
+  .phone { width:300px; max-width:100%; margin:0 auto; border-radius:28px; padding:10px; background:#1b1d22; }
+  .screen { border-radius:20px; overflow:hidden; min-height:560px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .sw { width:26px; height:26px; border-radius:6px; border:1px solid rgba(0,0,0,.12); }
+
+  /* ---------- A. Porter's Book ---------- */
+  .a { --paper:#f7f6f1; --rule:#d9dde6; --ink:#16233f; --stamp:#c2361f; --carbon:#5b6b8c; background:var(--paper); color:var(--ink);
+       font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; }
+  .a .bar { padding:16px 18px 10px; border-bottom:2px solid var(--ink); display:flex; justify-content:space-between; align-items:baseline; }
+  .a .bar b { font-size:15px; letter-spacing:.02em; }
+  .a .bar span { font: 12px ui-monospace,Menlo,monospace; color:var(--carbon); }
+  .a .ruled { background-image:repeating-linear-gradient(var(--paper) 0 31px, var(--rule) 31px 32px); padding:6px 18px 18px; }
+  .a .num { font: 600 28px/1 ui-monospace,Menlo,monospace; color:var(--stamp); margin:14px 0 4px; letter-spacing:.04em; }
+  .a .stamp { display:inline-block; border:2px solid var(--stamp); color:var(--stamp); font: 700 11px ui-monospace,monospace; letter-spacing:.12em;
+              padding:3px 8px; transform:rotate(-3deg); margin:6px 0 10px; }
+  .a .line { font-size:14px; line-height:32px; }
+  .a .line small { color:var(--carbon); font: 11px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.08em; margin-right:6px; }
+  .a .btn { margin:18px; display:block; text-align:center; background:var(--ink); color:#fff; padding:14px; border-radius:4px; font-weight:600; }
+
+  /* ---------- B. Signal ---------- */
+  .b { --bg:#ffffff; --ink:#0f1115; --muted:#626a77; --line:#e7e9ee; --em:#e5261b; --hi:#f29d0b; --ok:#0b8a4b; background:var(--bg); color:var(--ink);
+       font-family: Inter, system-ui, sans-serif; }
+  .b .hero { background:var(--em); color:#fff; padding:22px 18px 18px; }
+  .b .hero .tag { font: 700 12px system-ui; letter-spacing:.08em; background:rgba(255,255,255,.18); display:inline-block; padding:3px 8px; border-radius:99px; }
+  .b .hero h3 { margin:10px 0 4px; font-size:30px; line-height:1.05; letter-spacing:-.02em; }
+  .b .hero p { margin:0; opacity:.92; font-size:14px; }
+  .b .steps { display:flex; gap:4px; padding:16px 18px 6px; }
+  .b .steps i { flex:1; height:6px; border-radius:6px; background:var(--line); }
+  .b .steps i.on { background:var(--ink); }
+  .b .now { padding:6px 18px 0; }
+  .b .now strong { font-size:22px; letter-spacing:-.01em; display:block; }
+  .b .now span { color:var(--muted); font-size:14px; }
+  .b .card { margin:16px 18px; border:1px solid var(--line); border-radius:14px; padding:12px 14px; font-size:14px; }
+  .b .card div { display:flex; justify-content:space-between; padding:4px 0; }
+  .b .card div span:first-child { color:var(--muted); }
+  .b .btn { margin:0 18px 18px; display:block; text-align:center; background:#25d366; color:#06331a; padding:14px; border-radius:12px; font-weight:700; }
+
+  /* ---------- C. Louvre ---------- */
+  .c { --sand:#ece8df; --block:#3e4a3d; --louvre:#2f7d6d; --glass:#cfe5df; --sun:#f2c230; --ink:#1d2320; background:var(--sand); color:var(--ink);
+       font-family: "Nunito Sans", system-ui, sans-serif; }
+  .c .slats { height:84px; background: repeating-linear-gradient(180deg, var(--louvre) 0 7px, var(--glass) 7px 12px); position:relative; }
+  .c .slats b { position:absolute; left:18px; bottom:10px; background:var(--sand); padding:4px 10px; border-radius:6px; font-size:14px; }
+  .c .body { padding:16px 18px; }
+  .c h3 { margin:0 0 2px; font-size:22px; }
+  .c .meta { color:#5d665f; font-size:13px; }
+  .c .pill { display:inline-block; margin-top:12px; background:var(--sun); color:#3b2e00; font-weight:700; font-size:12px; padding:4px 10px; border-radius:99px; }
+  .c .who { margin-top:14px; background:#fff; border-radius:14px; padding:14px; display:flex; gap:12px; align-items:center; }
+  .c .who .av { width:44px; height:44px; border-radius:12px; background:var(--block); color:var(--sand); display:grid; place-items:center; font-weight:800; }
+  .c .who p { margin:0; font-size:14px; }
+  .c .who p span { color:#5d665f; font-size:13px; display:block; }
+  .c .tip { margin-top:12px; font-size:13px; padding:10px 12px; border-left:4px solid var(--louvre); background:#fff; border-radius:0 10px 10px 0; }
+  .c .btn { margin:16px 18px 18px; display:block; text-align:center; background:var(--block); color:var(--sand); padding:14px; border-radius:14px; font-weight:700; }
+  @media (prefers-reduced-motion: no-preference) { .b .steps i.on:last-of-type { animation: pulse 1.6s ease-in-out infinite; } }
+  @keyframes pulse { 50% { opacity:.45; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Hostel Maintenance Desk: three directions</h1>
+  <p>Each one shows the same key screen: the student's ticket page after a manager has booked an artisan for the demo fault in the students' brief. They differ in idea, not just colour. Pick one; parts can be mixed.</p>
+</header>
+
+<main class="grid">
+  <section class="dir">
+    <h2>A · Porter's Book</h2>
+    <p class="why">Today the porter's book is the only record a hall keeps. This direction makes the app feel like that trusted book, finally kept properly: ruled lines, stamped ticket numbers, carbon-copy blue.</p>
+    <div class="phone"><div class="screen a">
+      <div class="bar"><b>Hostel Maintenance Desk</b><span>Asante Hall</span></div>
+      <div class="ruled">
+        <div class="num">HMD-0042</div>
+        <span class="stamp">BOOKED</span>
+        <div class="line"><small>Fault</small>Sparks from the socket beside my bed</div>
+        <div class="line"><small>Room</small>Block A, Room A05</div>
+        <div class="line"><small>Trade</small>Electrical · Emergency</div>
+        <div class="line"><small>Visit</small>Thu 18 Dec, 10:00–12:00</div>
+        <div class="line"><small>Artisan</small>Kojo M., electrician</div>
+        <div class="line"><small>Logged</small>17 Dec 21:04 by you</div>
+      </div>
+      <span class="btn">See the full history</span>
+    </div></div>
+    <dl class="spec">
+      <dt>Type</dt><dd>IBM Plex Sans + Plex Mono for numbers (one family, two cuts)</dd>
+      <dt>Palette</dt><dd><div class="chips"><i class="sw" style="background:#16233f"></i><i class="sw" style="background:#f7f6f1"></i><i class="sw" style="background:#c2361f"></i><i class="sw" style="background:#5b6b8c"></i></div></dd>
+      <dt>Layout</dt><dd>Record-style lines; every ticket reads like a ledger entry; the manager queue is a ruled table</dd>
+      <dt>Motion</dt><dd>The stamp appears when the status changes; nothing else</dd>
+    </dl>
+    <p class="risk">Risk: could feel old-fashioned to students; the ruled lines must stay subtle on cheap screens.</p>
+  </section>
+
+  <section class="dir">
+    <h2>B · Signal</h2>
+    <p class="why">Urgency is the whole job. Colour is reserved for priority only (red emergency, amber high), so a manager scanning the queue and a student opening a ticket read urgency first. The status reads like a ride-hailing trip.</p>
+    <div class="phone"><div class="screen b">
+      <div class="hero">
+        <span class="tag">EMERGENCY · HMD-0042</span>
+        <h3>Sparks from the socket</h3>
+        <p>Keep away. If safe, switch off at your room's main switch.</p>
+      </div>
+      <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+      <div class="now"><strong>Electrician booked</strong><span>Thu 18 Dec · 10:00–12:00</span></div>
+      <div class="card">
+        <div><span>Who</span><span>Kojo M., electrician</span></div>
+        <div><span>Where</span><span>Asante Hall · A05</span></div>
+        <div><span>Spot</span><span>Socket beside the bed</span></div>
+      </div>
+      <span class="btn">Message on WhatsApp</span>
+    </div></div>
+    <dl class="spec">
+      <dt>Type</dt><dd>Inter (or system sans), large tight headings, plain body</dd>
+      <dt>Palette</dt><dd><div class="chips"><i class="sw" style="background:#0f1115"></i><i class="sw" style="background:#ffffff"></i><i class="sw" style="background:#e5261b"></i><i class="sw" style="background:#f29d0b"></i><i class="sw" style="background:#0b8a4b"></i></div></dd>
+      <dt>Layout</dt><dd>A priority-coloured header band, a 5-step progress bar, one "who and when" line; the queue is a calm graphite list with coloured priority marks</dd>
+      <dt>Motion</dt><dd>The current step pulses gently; status lines fade in</dd>
+    </dl>
+    <p class="risk">Risk: too much red can alarm. Emergency must stay rare, and low-priority tickets look deliberately quiet.</p>
+  </section>
+
+  <section class="dir">
+    <h2>C · Louvre</h2>
+    <p class="why">Built from the hostel itself: louvre-window slats, block-wall green, sandcrete and the yellow of electrical safety signs. An original pattern from the slats; no borrowed symbols. Feels like the student's own hall.</p>
+    <div class="phone"><div class="screen c">
+      <div class="slats"><b>Asante Hall · A05</b></div>
+      <div class="body">
+        <h3>Sparks from the socket beside my bed</h3>
+        <div class="meta">HMD-0042 · Electrical · reported 17 Dec</div>
+        <span class="pill">Visit booked · Thu 18 Dec, 10:00–12:00</span>
+        <div class="who"><div class="av">KM</div><p>Kojo M. is coming<span>Electrician · brings a socket and tester</span></p></div>
+        <div class="tip">Keep away from the socket. If safe, switch off at your room's main switch.</div>
+      </div>
+      <span class="btn">Message on WhatsApp</span>
+    </div></div>
+    <dl class="spec">
+      <dt>Type</dt><dd>Nunito Sans (rounded, friendly, readable at small sizes)</dd>
+      <dt>Palette</dt><dd><div class="chips"><i class="sw" style="background:#3e4a3d"></i><i class="sw" style="background:#2f7d6d"></i><i class="sw" style="background:#ece8df"></i><i class="sw" style="background:#f2c230"></i></div></dd>
+      <dt>Layout</dt><dd>A slat band identifies the hall and room; people-first cards ("Kojo is coming"); the queue is grouped by block</dd>
+      <dt>Motion</dt><dd>Slats shift slightly when the status changes</dd>
+    </dl>
+    <p class="risk">Risk: the most decorative; the slat band must stay small so forms stay fast and plain.</p>
+  </section>
+</main>
+</body>
+</html>
