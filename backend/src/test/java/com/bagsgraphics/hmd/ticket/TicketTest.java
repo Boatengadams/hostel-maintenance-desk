@@ -114,6 +114,23 @@ class TicketTest extends IntegrationTest {
     }
 
     @Test
+    void parallelReportsCannotBeatTheDailyLimit() throws Exception {
+        String t = token(newResident(HALL_B, "B02").getEmail(), PASSWORD);
+        String body = "{\"description\":\"The corridor light outside is flickering\",\"spot\":\"Door\",\"preferredWindows\":[%s]}".formatted(window(20));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            var calls = java.util.stream.IntStream.range(0, 16).mapToObj(i -> pool.submit(() ->
+                    mvc.perform(post("/api/tickets").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON).content(body))
+                            .andReturn().getResponse().getStatus())).toList();
+            long created = 0;
+            for (var f : calls) if (f.get() == 201) created++;
+            assertThat(created).isEqualTo(TicketService.MAX_REPORTS_PER_DAY);
+        } finally {
+            pool.shutdown();
+        }
+    }
+
+    @Test
     void onlyReporterHostelManagersAndAdminsCanSeeATicket() throws Exception {
         String t = token(newResident(HALL_A, "A08").getEmail(), PASSWORD);
         String id = report(t, "The window latch is broken and won't close", "[\"" + upload(t) + "\"]");

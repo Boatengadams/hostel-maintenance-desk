@@ -90,6 +90,8 @@ public class TicketService {
         Resident resident = people.resident(me)
                 .orElseThrow(() -> ApiException.conflict("profile_required", "Add your hostel and room before reporting a fault."));
         Instant now = Instant.now();
+        // Lock this student's profile row so parallel reports are counted one after another (no limit bypass by racing).
+        jdbc.queryForObject("select user_id from residents where user_id = ? for update", UUID.class, me);
         if (tickets.countByReporterIdAndCreatedAtAfter(me, now.minus(Duration.ofDays(1))) >= MAX_REPORTS_PER_DAY) {
             throw ApiException.conflict("too_many_reports", "You can report at most " + MAX_REPORTS_PER_DAY + " faults a day.");
         }
