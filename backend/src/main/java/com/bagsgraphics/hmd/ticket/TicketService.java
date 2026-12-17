@@ -163,6 +163,13 @@ public class TicketService {
                 .stream().map(files::openAsSystem).toList();
     }
 
+    /** Number of photos on a ticket (for summaries and day sheets). */
+    @Transactional(readOnly = true)
+    public int photosCount(UUID id) {
+        Integer n = jdbc.queryForObject("select count(*) from ticket_photos where ticket_id = ?", Integer.class, id);
+        return n == null ? 0 : n;
+    }
+
     // ---------- manager ----------
     @Transactional(readOnly = true)
     public PageResponse<TicketSummary> queue(Set<TicketStatus> statuses, UUID hostelId, int page, int size) {
@@ -181,7 +188,8 @@ public class TicketService {
 
     @Transactional
     public TicketDetail cancel(UUID id, String reason) {
-        Ticket t = requireManageable(id);
+        requireManageable(id);
+        Ticket t = lock(id);
         if (t.getStatus() != TicketStatus.OPEN) {
             throw ApiException.conflict("bad_transition", "Only open tickets can be cancelled.");
         }
@@ -203,11 +211,28 @@ public class TicketService {
         return tickets.findById(id).orElseThrow(() -> ApiException.notFound("Ticket"));
     }
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
+    /**
+     * Locks the ticket row (SELECT ... FOR UPDATE) and reloads it fresh, so concurrent changes to one ticket
+     * (AI arriving, manager confirming, artisan updating, manager booking) happen one after another.
+     */
+    @Transactional
+    public Ticket lock(UUID id) {
+        Ticket t = em.find(Ticket.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (t == null) {
+            throw ApiException.notFound("Ticket");
+        }
+        em.refresh(t, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return t;
+    }
+
     // ---------- used by other modules ----------
     /** Sets category and priority (and the due time from the priority's overdue time). */
     @Transactional
     public void applyTriage(UUID id, UUID categoryId, Priority priority, boolean confirmed) {
-        Ticket t = find(id);
+        Ticket t = lock(id);
         if (!t.getStatus().isActive() && t.getStatus() != TicketStatus.FIXED) {
             throw ApiException.conflict("ticket_closed", "This ticket is already closed.");
         }
@@ -218,7 +243,7 @@ public class TicketService {
     /** The only way to change a ticket's status: state machine + log + event. */
     @Transactional
     public void transition(UUID id, TicketStatus to, UUID actorId, String note) {
-        transition(find(id), to, actorId, note);
+        transition(lock(id), to, actorId, note);
     }
 
     private void transition(Ticket t, TicketStatus to, UUID actorId, String note) {
@@ -259,7 +284,7 @@ public class TicketService {
 
     // ---------- helpers ----------
     private Ticket requireReporter(UUID id) {
-        Ticket t = find(id);
+        Ticket t = lock(id);
         if (!t.getReporterId().equals(CurrentUser.requireId())) {
             throw ApiException.notFound("Ticket");
         }

@@ -90,9 +90,15 @@ public class TriageService {
         }
         Ticket t = tickets.find(ticketId);
         List<CategoryDto> categories = campus.categories(false);
-        Triage result = fromAi(t, categories).orElseGet(() -> fromKeywords(t));
+        Triage result = fromAi(t, categories).orElseGet(() -> fromKeywords(t)); // slow part, done before locking
+        // Lock and re-read: a manager may have confirmed while the AI was thinking. Their decision always wins.
+        Ticket fresh = tickets.lock(ticketId);
+        Optional<Triage> already = triage.findById(ticketId);
+        if (already.isPresent()) {
+            return dto(already.get());
+        }
         triage.save(result);
-        if (!t.isTriageConfirmed()) { // a manager who confirmed first keeps their decision
+        if (!fresh.isTriageConfirmed()) {
             tickets.applyTriage(ticketId, result.getSuggestedCategoryId(), result.getSuggestedPriority(), false);
         }
         return dto(result);
@@ -161,7 +167,8 @@ public class TriageService {
     /** FR8: the manager confirms or corrects; required before booking (R2). */
     @Transactional
     public TriageDto confirm(UUID ticketId, ConfirmRequest req) {
-        Ticket t = tickets.requireManageable(ticketId);
+        tickets.requireManageable(ticketId);
+        Ticket t = tickets.lock(ticketId); // serialises with a late AI suggestion
         Category c = campus.category(req.categoryId());
         if (!c.isActive()) {
             throw ApiException.badRequest("category_inactive", "Choose an active category.");

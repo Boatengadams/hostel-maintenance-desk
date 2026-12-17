@@ -47,6 +47,7 @@ class TriageServiceTest {
         when(t.getSpot()).thenReturn("Wall");
         when(t.getDescription()).thenReturn("Sparks from the socket");
         when(tickets.find(ticketId)).thenReturn(t);
+        when(tickets.lock(ticketId)).thenReturn(t);
         when(tickets.photosForSystem(ticketId)).thenReturn(List.of());
         when(campus.categories(false)).thenReturn(cats);
         when(campus.categories(true)).thenReturn(cats);
