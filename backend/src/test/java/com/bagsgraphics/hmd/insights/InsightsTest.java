@@ -44,7 +44,9 @@ class InsightsTest extends IntegrationTest {
                     .content("{\"description\":\"Leaking pipe under the sink number %d\",\"spot\":\"Sink\",\"preferredWindows\":[%s]}".formatted(i, w)))
                     .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
         }
-        for (int i = 0; i < 50 && jdbc.queryForObject("select count(*) from triage where ticket_id = ?::uuid", Integer.class, ids[2]) == 0; i++) Thread.sleep(100);
+        for (String tid : ids) { // all background triage done before we edit anything
+            for (int i = 0; i < 50 && jdbc.queryForObject("select count(*) from triage where ticket_id = ?::uuid", Integer.class, tid) == 0; i++) Thread.sleep(100);
+        }
 
         // Ticket 0: confirmed, booked, fixed, closed with rating 4.
         mvc.perform(put("/api/manage/tickets/" + ids[0] + "/triage").header("Authorization", bearer(m)).contentType(MediaType.APPLICATION_JSON)

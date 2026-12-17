@@ -13,7 +13,7 @@ export function PillTabs<T extends string>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-2 overflow-x-auto pb-1">
+    <div role="group" aria-label={label} className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
       {options.map((o) => (
         <button
           key={o.value}

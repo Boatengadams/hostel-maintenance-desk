@@ -138,8 +138,8 @@ export const statusLabel: Record<TicketStatus, string> = {
 
 export const priorityLabel: Record<Priority, string> = { EMERGENCY: "Emergency", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
 
-/** Index into the student-facing steps: Reported, Booked, On the way, Working, Fixed, Closed. */
-export const steps = ["Reported", "Booked", "On the way", "Working", "Fixed", "Closed"];
+/** Index into the student-facing steps (short labels so all six fit on a 360 px phone). */
+export const steps = ["Sent", "Booked", "Coming", "Working", "Fixed", "Closed"];
 export function stepIndex(s: TicketStatus): number {
   return { OPEN: 0, BOOKED: 1, ON_THE_WAY: 2, IN_PROGRESS: 3, FIXED: 4, CLOSED: 5, CANCELLED: 0 }[s];
 }

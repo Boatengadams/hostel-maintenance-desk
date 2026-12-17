@@ -75,7 +75,7 @@ export function BookingPanel({ ticket, current }: { ticket: TicketDetail; curren
         <p className="text-sm text-ink-muted">Confirm the category and priority first.</p>
       ) : (
         <>
-          <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
+          <div role="group" aria-label="Day" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {days.map((d, i) => (
               <button
                 key={d}

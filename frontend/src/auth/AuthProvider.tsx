@@ -7,6 +7,8 @@ type Status = "loading" | "authenticated" | "anonymous";
 
 interface AuthState {
   status: Status;
+  /** True right after this tab signed out on purpose (so we don't remember a ?next= page). */
+  signedOut: boolean;
   user: Me | null;
   login: (email: string, password: string) => Promise<Me>;
   logout: () => Promise<void>;
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUserState] = useState<Me | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -36,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const s = await client.login(email, password);
+    setSignedOut(false);
     setUserState(s.user);
     setStatus("authenticated");
     return s.user;
@@ -50,12 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await client.logout();
+    setSignedOut(true);
     clear();
   }, [clear]);
 
   const value = useMemo<AuthState>(
     () => ({
       status,
+      signedOut,
       user,
       login,
       logout,
@@ -63,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser: setUserState,
       can: (p) => user?.permissions.includes(p) ?? false,
     }),
-    [status, user, login, logout, clear],
+    [status, signedOut, user, login, logout, clear],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -287,7 +287,8 @@ public class BookingService {
         String category = t.getCategoryId() == null ? "" : campus.category(t.getCategoryId()).getName();
         String tools = triage.toolsFor(t.getId()).map(x -> " Bring: " + x + ".").orElse("");
         String student = people.resident(t.getReporterId()).map(r -> " Student: " + name(t.getReporterId()) + ", " + r.getPhone() + ".").orElse("");
-        return WhatsAppLinks.link(a.getPhone(), "New job " + t.label() + " (" + category + ", " + t.getPriority() + "): "
+        String priority = t.getPriority() == null ? "" : ", " + t.getPriority().name().charAt(0) + t.getPriority().name().substring(1).toLowerCase(Locale.ROOT);
+        return WhatsAppLinks.link(a.getPhone(), "New job " + t.label() + " (" + category + priority + "): "
                 + t.getRoom().label() + ", " + t.getSpot() + ". Visit " + when(b) + ". Problem: " + t.getDescription() + "." + tools + student);
     }
 }

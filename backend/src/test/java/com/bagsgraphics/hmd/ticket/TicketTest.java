@@ -49,6 +49,12 @@ class TicketTest extends IntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
 
+    private void awaitTriage(String ticketId) throws InterruptedException {
+        for (int i = 0; i < 50 && jdbc.queryForObject("select count(*) from triage where ticket_id = ?::uuid", Integer.class, ticketId) == 0; i++) {
+            Thread.sleep(100);
+        }
+    }
+
     @Test
     void studentReportsWithPhotoAndSeesItInMyTickets() throws Exception {
         User s = newResident(HALL_A, "A05");
@@ -155,6 +161,8 @@ class TicketTest extends IntegrationTest {
         String hall = token(newResident(HALL_B, "C01").getEmail(), PASSWORD);
         String low = report(hall, "Wardrobe door hinge is a little loose", "[]");
         String emergency = report(hall, "Smoke coming from the ceiling light", "[]");
+        awaitTriage(low);
+        awaitTriage(emergency); // let the background triage finish first, or it would overwrite what we set below
         tickets.applyTriage(UUID.fromString(low), categoryId("Carpentry"), Priority.LOW, false);
         tickets.applyTriage(UUID.fromString(emergency), categoryId("Electrical"), Priority.EMERGENCY, false);
         // Make the emergency overdue (older than 4 h).

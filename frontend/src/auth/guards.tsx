@@ -6,7 +6,7 @@ import { ForbiddenPage } from "../pages/StatusPages";
 
 /** Sends signed-out visitors to /login and brings them back afterwards. */
 export function RequireAuth() {
-  const { status } = useAuth();
+  const { status, signedOut } = useAuth();
   const location = useLocation();
   if (status === "loading") {
     return (
@@ -16,6 +16,7 @@ export function RequireAuth() {
     );
   }
   if (status === "anonymous") {
+    if (signedOut) return <Navigate to="/login" replace />;
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }

@@ -62,3 +62,11 @@
     }
   }
 }
+
+/* Horizontal chip rows (days, tabs): swipeable, no scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

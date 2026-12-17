@@ -138,7 +138,7 @@ export function ReportPage() {
         <section className="flex flex-col gap-3">
           <h2 className="font-semibold">3. When are you in the room?</h2>
           <p className="-mt-2 text-sm text-ink-muted">Pick up to {MAX_TIMES} two-hour slots.</p>
-          <div role="group" aria-label="Day" className="flex gap-2 overflow-x-auto pb-1">
+          <div role="group" aria-label="Day" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {days.map((d) => (
               <button
                 key={d.iso}
