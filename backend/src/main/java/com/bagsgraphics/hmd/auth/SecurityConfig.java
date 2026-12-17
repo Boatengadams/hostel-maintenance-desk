@@ -34,6 +34,7 @@ public class SecurityConfig {
     private static final String[] PUBLIC = {
             "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
             "/api/auth/password/forgot", "/api/auth/password/reset",
+            "/api/auth/signup", "/api/auth/verify-email", "/api/auth/resend-verification",
             "/actuator/health", "/actuator/health/**",
             "/api/docs", "/api/docs/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**"
     };

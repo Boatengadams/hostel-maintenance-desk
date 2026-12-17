@@ -53,6 +53,53 @@ public abstract class IntegrationTest {
     @Autowired protected TransactionTemplate tx;
 
     @MockitoBean protected EmailSender emailSender;
+    @Autowired protected org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /** Demo hostels from db/demo (loaded in tests). */
+    public static final UUID HALL_A = UUID.fromString("a0000000-0000-0000-0000-000000000001");
+    public static final UUID HALL_B = UUID.fromString("a0000000-0000-0000-0000-000000000002");
+
+    protected UUID roomId(UUID hostelId, String roomNo) {
+        return jdbc.queryForObject("select id from rooms where hostel_id = ? and room_no = ?", UUID.class, hostelId, roomNo);
+    }
+
+    protected UUID categoryId(String name) {
+        return jdbc.queryForObject("select id from categories where name = ?", UUID.class, name);
+    }
+
+    private User newUserWithRole(String role) {
+        return tx.execute(s -> {
+            Role r = roles.findByName(role).orElseThrow();
+            User u = new User(role.toLowerCase() + "-" + UUID.randomUUID() + "@example.test", role + " Person", passwordEncoder.encode(PASSWORD));
+            u.setRoles(Set.of(r));
+            return users.save(u);
+        });
+    }
+
+    /** A verified student with a profile in the given room. */
+    protected User newResident(UUID hostelId, String roomNo) {
+        User u = newUserWithRole("RESIDENT");
+        jdbc.update("insert into residents (user_id, room_id, phone, notice_accepted_at, created_at, updated_at) values (?, ?, '+233241234567', now(), now(), now())",
+                u.getId(), roomId(hostelId, roomNo));
+        return u;
+    }
+
+    protected User newManager(UUID... hostelIds) {
+        User u = newUserWithRole("MANAGER");
+        for (UUID h : hostelIds) {
+            jdbc.update("insert into hostel_managers (user_id, hostel_id) values (?, ?)", u.getId(), h);
+        }
+        return u;
+    }
+
+    protected User newArtisan(String... trades) {
+        User u = newUserWithRole("ARTISAN");
+        jdbc.update("insert into artisans (user_id, phone, active, created_at, updated_at) values (?, '+233201112222', true, now(), now())", u.getId());
+        for (String t : trades) {
+            jdbc.update("insert into artisan_categories (artisan_id, category_id) values (?, ?)", u.getId(), categoryId(t));
+        }
+        return u;
+    }
 
     protected MvcResult login(String email, String password) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)

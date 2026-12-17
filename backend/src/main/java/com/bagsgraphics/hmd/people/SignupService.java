@@ -1,0 +1,117 @@
+package com.bagsgraphics.hmd.people;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Set;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bagsgraphics.hmd.audit.AuditService;
+import com.bagsgraphics.hmd.auth.Tokens;
+import com.bagsgraphics.hmd.common.ApiException;
+import com.bagsgraphics.hmd.common.AppProperties;
+import com.bagsgraphics.hmd.notification.EmailService;
+import com.bagsgraphics.hmd.user.RoleRepository;
+import com.bagsgraphics.hmd.user.User;
+import com.bagsgraphics.hmd.user.UserRepository;
+
+/**
+ * D1: students sign themselves up with a university email, and the account only works after they click
+ * the link sent to that address. Answers never reveal whether an email already has an account.
+ */
+@Service
+public class SignupService {
+
+    static final Duration LINK_TTL = Duration.ofHours(24);
+
+    private final UserRepository users;
+    private final RoleRepository roles;
+    private final EmailVerificationRepository verifications;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailService email;
+    private final AuditService audit;
+    private final AppProperties app;
+    private final SignupProperties signup;
+
+    public SignupService(UserRepository users, RoleRepository roles, EmailVerificationRepository verifications,
+                         PasswordEncoder passwordEncoder, EmailService email, AuditService audit, AppProperties app,
+                         SignupProperties signup) {
+        this.users = users;
+        this.roles = roles;
+        this.verifications = verifications;
+        this.passwordEncoder = passwordEncoder;
+        this.email = email;
+        this.audit = audit;
+        this.app = app;
+        this.signup = signup;
+    }
+
+    @Transactional
+    public void signUp(String rawEmail, String fullName, String password) {
+        String addr = User.normalizeEmail(rawEmail);
+        String domain = addr.substring(addr.indexOf('@') + 1);
+        if (signup.allowedDomains().stream().noneMatch(d -> d.toLowerCase(Locale.ROOT).equals(domain))) {
+            throw ApiException.badRequest("email_domain_not_allowed",
+                    "Use your university email (" + String.join(" or ", signup.allowedDomains().stream().map(d -> "@" + d).toList()) + ").");
+        }
+        var existing = users.findByEmail(addr);
+        if (existing.isPresent()) {
+            User u = existing.get();
+            if (awaitingVerification(u)) {
+                sendLink(u); // never verified: send a fresh link
+            } else {
+                email.send(addr, "You already have an account",
+                        "Someone (probably you) tried to sign up with this email, but it already has an account.\n\n"
+                                + "Sign in at " + app.frontendUrl() + "/login. If you forgot your password, use \"Forgot your password?\" there.");
+            }
+            return;
+        }
+        var resident = roles.findByName("RESIDENT").orElseThrow(() -> new IllegalStateException("RESIDENT role missing"));
+        User u = new User(addr, fullName, passwordEncoder.encode(password));
+        u.setEnabled(false);
+        u.setRoles(Set.of(resident));
+        users.save(u);
+        audit.recordAs(u.getId(), addr, "SIGNED_UP", "user", u.getId().toString(), null);
+        sendLink(u);
+    }
+
+    /** Same answer whether or not the email exists. */
+    @Transactional
+    public void resend(String rawEmail) {
+        users.findByEmail(User.normalizeEmail(rawEmail))
+                .filter(this::awaitingVerification)
+                .ifPresent(this::sendLink);
+    }
+
+    @Transactional
+    public void verify(String rawToken) {
+        Instant now = Instant.now();
+        EmailVerification v = verifications.findByTokenHash(Tokens.sha256(rawToken))
+                .filter(x -> x.isUsable(now))
+                .orElseThrow(() -> ApiException.badRequest("invalid_link", "This link is invalid or has expired. Ask for a new one."));
+        User u = users.findById(v.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
+        v.markUsed(now);
+        u.setEnabled(true);
+        audit.recordAs(u.getId(), u.getEmail(), "EMAIL_VERIFIED", "user", u.getId().toString(), null);
+    }
+
+    /** Self-registered and never verified. Admin-created or admin-disabled accounts never qualify. */
+    private boolean awaitingVerification(User u) {
+        return !u.isEnabled() && verifications.existsByUserId(u.getId())
+                && !verifications.existsByUserIdAndUsedAtIsNotNull(u.getId());
+    }
+
+    private void sendLink(User u) {
+        Instant now = Instant.now();
+        verifications.expireAllForUser(u.getId(), now);
+        String raw = Tokens.newOpaqueToken();
+        verifications.save(new EmailVerification(u.getId(), Tokens.sha256(raw), now.plus(LINK_TTL)));
+        email.send(u.getEmail(), "Confirm your email",
+                "Hello " + u.getFullName() + ",\n\nConfirm your email to start reporting hostel faults. The link works once and expires in 24 hours:\n"
+                        + app.frontendUrl() + "/verify-email?token=" + raw
+                        + "\n\nIf you did not sign up, ignore this email.");
+    }
+}

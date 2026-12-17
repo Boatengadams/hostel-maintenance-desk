@@ -30,7 +30,8 @@ import com.bagsgraphics.hmd.common.AppProperties;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Set<String> LIMITED = Set.of(
-            "/api/auth/login", "/api/auth/refresh", "/api/auth/password/forgot", "/api/auth/password/reset");
+            "/api/auth/login", "/api/auth/refresh", "/api/auth/password/forgot", "/api/auth/password/reset",
+            "/api/auth/signup", "/api/auth/verify-email", "/api/auth/resend-verification");
     private static final String REFRESH = "/api/auth/refresh";
     private static final int MAX_KEYS = 10_000;
 

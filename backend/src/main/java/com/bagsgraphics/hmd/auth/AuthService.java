@@ -64,8 +64,10 @@ public class AuthService {
             throw ApiException.unauthorized("bad_credentials", BAD_LOGIN);
         }
         if (!user.isEnabled()) {
-            audit.recordAs(user.getId(), user.getEmail(), "LOGIN_FAILED", "user", user.getId().toString(), "account disabled");
-            throw ApiException.unauthorized("bad_credentials", BAD_LOGIN);
+            // The password was right, so it is safe to say why: usually a new student who hasn't clicked the email link.
+            audit.recordAs(user.getId(), user.getEmail(), "LOGIN_FAILED", "user", user.getId().toString(), "account not active");
+            throw ApiException.unauthorized("account_inactive",
+                    "Your account is not active. If you just signed up, click the link we emailed you.");
         }
         user.setLastLoginAt(Instant.now());
         audit.recordAs(user.getId(), user.getEmail(), "LOGIN", "user", user.getId().toString(), null);
