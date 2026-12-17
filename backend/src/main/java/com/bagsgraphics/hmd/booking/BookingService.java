@@ -161,6 +161,17 @@ public class BookingService {
         Booking b = bookings.findById(bookingId).filter(x -> x.isCurrent() && x.getArtisanId().equals(me))
                 .orElseThrow(() -> ApiException.notFound("Job"));
         String note = req.note() == null || req.note().isBlank() ? null : req.note().strip();
+        // Each action only from the statuses where it makes sense (checked on the locked, fresh ticket).
+        TicketStatus now = tickets.lock(b.getTicketId()).getStatus();
+        java.util.Set<TicketStatus> allowed = switch (req.action()) {
+            case ON_THE_WAY -> java.util.EnumSet.of(TicketStatus.BOOKED);
+            case STARTED -> java.util.EnumSet.of(TicketStatus.BOOKED, TicketStatus.ON_THE_WAY);
+            case FIXED -> java.util.EnumSet.of(TicketStatus.IN_PROGRESS);
+            case CANNOT_ATTEND -> java.util.EnumSet.of(TicketStatus.BOOKED, TicketStatus.ON_THE_WAY);
+        };
+        if (!allowed.contains(now)) {
+            throw ApiException.conflict("bad_transition", "This job can't be updated that way now.");
+        }
         switch (req.action()) {
             case ON_THE_WAY -> tickets.transition(b.getTicketId(), TicketStatus.ON_THE_WAY, me, "On the way");
             case STARTED -> tickets.transition(b.getTicketId(), TicketStatus.IN_PROGRESS, me, "Work started");
@@ -190,11 +201,17 @@ public class BookingService {
         });
     }
 
-    /** A reopened ticket's old visit is finished; the manager books again. */
+    /** Visits end when the ticket is reopened, closed or cancelled (and the artisan's access with them). */
     @EventListener
     public void onStatusChanged(TicketStatusChanged e) {
-        if (e.from() == TicketStatus.FIXED && e.to() == TicketStatus.OPEN) {
-            bookings.findByTicketIdAndCurrentTrue(e.ticketId()).ifPresent(b -> b.end("Reopened by the student"));
+        String reason = switch (e.to()) {
+            case OPEN -> e.from() == TicketStatus.FIXED ? "Reopened by the student" : null;
+            case CLOSED -> "Ticket closed";
+            case CANCELLED -> "Ticket cancelled";
+            default -> null;
+        };
+        if (reason != null) {
+            bookings.findByTicketIdAndCurrentTrue(e.ticketId()).ifPresent(b -> b.end(reason));
         }
     }
 

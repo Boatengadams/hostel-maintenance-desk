@@ -108,12 +108,35 @@ class BookingTest extends IntegrationTest {
         job(p, bookingId, "FIXED", null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("note_required"));
         job(p, bookingId, "FIXED", "Replaced the shower hose").andExpect(jsonPath("$.status").value("FIXED"));
         job(p, bookingId, "STARTED", null).andExpect(status().isConflict());
+        // "Can't attend" can't be used to reopen a fixed job.
+        job(p, bookingId, "CANNOT_ATTEND", "Changed my mind").andExpect(status().isConflict());
+        job(p, bookingId, "ON_THE_WAY", null).andExpect(status().isConflict());
 
         // Student reopens: the old visit ends and the artisan loses access.
         mvc.perform(post("/api/tickets/" + id + "/reopen").header("Authorization", bearer(s)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"comment\":\"Still dripping\"}")).andExpect(status().isOk());
         assertThat(bookings.findByTicketIdAndCurrentTrue(id)).isEmpty();
         mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(p))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void artisanLosesAccessWhenTheTicketCloses() throws Exception {
+        User student = newResident(HALL_A, "C03");
+        String s = token(student.getEmail(), PASSWORD);
+        String m = token(newManager(HALL_A).getEmail(), PASSWORD);
+        User app = newArtisan("Appliances");
+        UUID id = ticket(s, "Ceiling fan makes a grinding noise");
+        confirm(m, id, "Appliances");
+        String bookingId = JsonPath.read(book(m, id, app.getId(), at(DAY, 16)).andReturn().getResponse().getContentAsString(), "$.booking.id");
+        String a = token(app.getEmail(), PASSWORD);
+        job(a, bookingId, "STARTED", null).andExpect(status().isOk());
+        job(a, bookingId, "FIXED", "Greased the bearing").andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(a))).andExpect(status().isOk()); // still live: awaiting the student
+        mvc.perform(post("/api/tickets/" + id + "/confirm").header("Authorization", bearer(s)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"rating\":5}")).andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(a))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/tickets/" + id + "/photos/1").header("Authorization", bearer(a))).andExpect(status().isNotFound());
+        assertThat(bookings.findByTicketIdAndCurrentTrue(id)).isEmpty();
     }
 
     private org.springframework.test.web.servlet.ResultActions job(String token, String bookingId, String action, String note) throws Exception {

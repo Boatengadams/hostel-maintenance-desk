@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 import com.bagsgraphics.hmd.ticket.TicketViewerCheck;
 
-/** The artisan currently booked for a ticket may read it (and its photos). */
+/** The artisan booked for a ticket may read it (and its photos) only while the job is live. */
 @Component
 class ArtisanTicketAccess implements TicketViewerCheck {
 
@@ -18,6 +18,6 @@ class ArtisanTicketAccess implements TicketViewerCheck {
 
     @Override
     public boolean canView(UUID ticketId, UUID userId) {
-        return bookings.existsByTicketIdAndArtisanIdAndCurrentTrue(ticketId, userId);
+        return bookings.artisanHasLiveJob(ticketId, userId);
     }
 }
