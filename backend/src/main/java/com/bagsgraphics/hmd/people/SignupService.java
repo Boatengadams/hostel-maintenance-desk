@@ -96,7 +96,7 @@ public class SignupService {
     }
 
     @Transactional
-    public void verify(String rawToken, String newPassword) {
+    public void verify(String rawToken, String fullName, String newPassword) {
         Instant now = Instant.now();
         EmailVerification v = verifications.findByTokenHash(Tokens.sha256(rawToken))
                 .filter(x -> x.isUsable(now))
@@ -106,6 +106,8 @@ public class SignupService {
             throw ApiException.badRequest("invalid_link", "This link is invalid or has expired. Ask for a new one.");
         }
         v.markUsed(now);
+        // Name and password both come from the mailbox owner, never from the (unverified) sign-up form.
+        u.setFullName(fullName);
         u.setPasswordHash(passwordEncoder.encode(newPassword));
         u.setEnabled(true);
         audit.recordAs(u.getId(), u.getEmail(), "EMAIL_VERIFIED", "user", u.getId().toString(), null);

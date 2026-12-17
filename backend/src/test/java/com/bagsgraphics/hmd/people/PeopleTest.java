@@ -41,7 +41,7 @@ class PeopleTest extends IntegrationTest {
     }
 
     private static String verifyBody(String token) {
-        return "{\"token\":\"" + token + "\",\"password\":\"" + PASSWORD + "\"}";
+        return "{\"token\":\"" + token + "\",\"fullName\":\"Ama Owner\",\"password\":\"" + PASSWORD + "\"}";
     }
 
     @Test
@@ -55,7 +55,7 @@ class PeopleTest extends IntegrationTest {
                 .andExpect(status().isUnauthorized());
         // The password must meet the rules when it is chosen.
         mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"token\":\"" + token + "\",\"password\":\"short\"}"))
+                        .content("{\"token\":\"" + token + "\",\"fullName\":\"Ama Owner\",\"password\":\"short\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
 
         mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
@@ -213,7 +213,8 @@ class PeopleTest extends IntegrationTest {
         String token = signUp(email);
         mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
                 .andExpect(status().isNoContent());
-        login(email, PASSWORD);
+        String t = token(email, PASSWORD);
+        mvc.perform(get("/api/auth/me").header("Authorization", bearer(t))).andExpect(jsonPath("$.fullName").value("Ama Owner"));
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"Attacker-Pass-1\"}".formatted(email))).andExpect(status().isUnauthorized());
     }

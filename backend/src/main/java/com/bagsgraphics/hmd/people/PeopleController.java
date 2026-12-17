@@ -46,6 +46,8 @@ public class PeopleController {
 
     /** The password is chosen here, after the mailbox owner opened the link. */
     public record VerifyRequest(@NotBlank @Size(max = 200) String token,
+                                @NotBlank @Size(max = 120)
+                                @jakarta.validation.constraints.Pattern(regexp = "\\p{L}[\\p{L} .'-]*", message = "use letters, spaces and . ' - only") String fullName,
                                 @NotBlank @Size(min = 10, max = 128, message = "must be 10 to 128 characters") String password) {}
 
     // ---------- public sign-up (D1) ----------
@@ -58,7 +60,7 @@ public class PeopleController {
     @PostMapping("/api/auth/verify-email")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verify(@Valid @RequestBody VerifyRequest req) {
-        signup.verify(req.token(), req.password());
+        signup.verify(req.token(), req.fullName(), req.password());
     }
 
     @PostMapping("/api/auth/resend-verification")
