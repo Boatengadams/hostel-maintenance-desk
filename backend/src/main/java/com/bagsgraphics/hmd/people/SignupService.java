@@ -50,25 +50,21 @@ public class SignupService {
     }
 
     @Transactional
-    public void signUp(String rawEmail, String fullName, String password) {
+    public void signUp(String rawEmail, String fullName) {
         String addr = User.normalizeEmail(rawEmail);
         String domain = addr.substring(addr.indexOf('@') + 1);
         if (signup.allowedDomains().stream().noneMatch(d -> d.toLowerCase(Locale.ROOT).equals(domain))) {
             throw ApiException.badRequest("email_domain_not_allowed",
                     "Use your university email (" + String.join(" or ", signup.allowedDomains().stream().map(d -> "@" + d).toList()) + ").");
         }
-        // Always hash, so both branches take the same time (no account discovery by timing).
-        String hash = passwordEncoder.encode(password);
+        // Hash on every path so response time doesn't reveal whether the email has an account.
+        String placeholderHash = passwordEncoder.encode(Tokens.newOpaqueToken());
         var existing = users.findByEmail(addr);
         if (existing.isPresent()) {
             User u = existing.get();
             if (awaitingVerification(u)) {
-                // Whoever clicks the new link proves they own the mailbox, so their password wins
-                // (stops someone pre-registering another student's email with their own password).
-                u.setPasswordHash(hash);
-                u.setFullName(fullName);
-                sendLink(u);
-            } else {
+                sendLink(u); // nothing about the account changes until the mailbox owner uses a link
+            } else if (!u.isDisabledByAdmin()) {
                 email.send(addr, "You already have an account",
                         "Someone (probably you) tried to sign up with this email, but it already has an account.\n\n"
                                 + "Sign in at " + app.frontendUrl() + "/login. If you forgot your password, use \"Forgot your password?\" there.");
@@ -76,7 +72,8 @@ public class SignupService {
             return;
         }
         var resident = roles.findByName("RESIDENT").orElseThrow(() -> new IllegalStateException("RESIDENT role missing"));
-        User u = new User(addr, fullName, hash);
+        // No usable password until the mailbox owner chooses one on the verification page.
+        User u = new User(addr, fullName, placeholderHash);
         u.setEnabled(false);
         u.setRoles(Set.of(resident));
         users.save(u);
@@ -99,20 +96,24 @@ public class SignupService {
     }
 
     @Transactional
-    public void verify(String rawToken) {
+    public void verify(String rawToken, String newPassword) {
         Instant now = Instant.now();
         EmailVerification v = verifications.findByTokenHash(Tokens.sha256(rawToken))
                 .filter(x -> x.isUsable(now))
                 .orElseThrow(() -> ApiException.badRequest("invalid_link", "This link is invalid or has expired. Ask for a new one."));
         User u = users.findById(v.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
+        if (u.isDisabledByAdmin()) {
+            throw ApiException.badRequest("invalid_link", "This link is invalid or has expired. Ask for a new one.");
+        }
         v.markUsed(now);
+        u.setPasswordHash(passwordEncoder.encode(newPassword));
         u.setEnabled(true);
         audit.recordAs(u.getId(), u.getEmail(), "EMAIL_VERIFIED", "user", u.getId().toString(), null);
     }
 
     /** Self-registered and never verified. Admin-created or admin-disabled accounts never qualify. */
     private boolean awaitingVerification(User u) {
-        return !u.isEnabled() && verifications.existsByUserId(u.getId())
+        return !u.isEnabled() && !u.isDisabledByAdmin() && verifications.existsByUserId(u.getId())
                 && !verifications.existsByUserIdAndUsedAtIsNotNull(u.getId());
     }
 
@@ -123,7 +124,7 @@ public class SignupService {
         verifications.save(new EmailVerification(u.getId(), Tokens.sha256(raw), now.plus(LINK_TTL)));
         email.send(u.getEmail(), "Confirm your email",
                 // No user-typed text in this email: the address isn't verified yet.
-                "Hello,\n\nConfirm your email to start reporting hostel faults. The link works once and expires in 24 hours:\n"
+                "Hello,\n\nOpen this link to confirm your email and choose your password. It works once and expires in 24 hours:\n"
                         + app.frontendUrl() + "/verify-email?token=" + raw
                         + "\n\nIf you did not sign up, ignore this email.");
     }

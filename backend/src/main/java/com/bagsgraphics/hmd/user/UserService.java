@@ -86,6 +86,7 @@ public class UserService {
         boolean wasEnabled = user.isEnabled();
         user.setFullName(req.fullName());
         user.setEnabled(req.enabled());
+        user.setDisabledByAdmin(!req.enabled());
         user.setRoles(newRoles);
         if (!req.enabled()) {
             if (wasEnabled) {

@@ -33,6 +33,10 @@ public class User extends BaseEntity {
 
     private Instant lastLoginAt;
 
+    /** Set when an admin disables the account; sign-up links can never re-enable it. */
+    @Column(nullable = false)
+    private boolean disabledByAdmin;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -89,6 +93,14 @@ public class User extends BaseEntity {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isDisabledByAdmin() {
+        return disabledByAdmin;
+    }
+
+    public void setDisabledByAdmin(boolean disabledByAdmin) {
+        this.disabledByAdmin = disabledByAdmin;
     }
 
     public Instant getLastLoginAt() {

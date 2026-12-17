@@ -31,7 +31,7 @@ class PeopleTest extends IntegrationTest {
 
     private String signUp(String email) throws Exception {
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"fullName\":\"Ama Student\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                        .content("{\"email\":\"%s\",\"fullName\":\"Ama Student\"}".formatted(email)))
                 .andExpect(status().isAccepted());
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(emailSender, timeout(5000)).send(eq(email.toLowerCase()), eq("Confirm your email"), body.capture());
@@ -40,19 +40,27 @@ class PeopleTest extends IntegrationTest {
         return m.group(1);
     }
 
+    private static String verifyBody(String token) {
+        return "{\"token\":\"" + token + "\",\"password\":\"" + PASSWORD + "\"}";
+    }
+
     @Test
     void studentSignsUpWithKnustEmailVerifiesAndSignsIn() throws Exception {
         String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
         String token = signUp(email);
 
-        // Not active before the link is clicked; the message says why.
+        // No usable password exists until the link is opened.
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("account_inactive"));
+                .andExpect(status().isUnauthorized());
+        // The password must meet the rules when it is chosen.
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + token + "\",\"password\":\"short\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.password").exists());
 
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
                 .andExpect(status().isNoContent());
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_link"));
 
         String t = token(email, PASSWORD);
@@ -63,15 +71,15 @@ class PeopleTest extends IntegrationTest {
     @Test
     void otherDomainsAreRefusedAndExistingAccountsAreNotRevealed() throws Exception {
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"x@gmail.com\",\"fullName\":\"X\",\"password\":\"%s\"}".formatted(PASSWORD)))
+                        .content("{\"email\":\"x@gmail.com\",\"fullName\":\"X\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("email_domain_not_allowed"));
 
         // Signing up again with a verified address answers the same, and emails "you already have an account".
         String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
         String token = signUp(email);
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"));
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)));
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"%s\",\"fullName\":\"Someone\",\"password\":\"Other-Pass-123\"}".formatted(email)))
+                        .content("{\"email\":\"%s\",\"fullName\":\"Someone\"}".formatted(email)))
                 .andExpect(status().isAccepted());
         verify(emailSender, timeout(5000)).send(eq(email), eq("You already have an account"), anyString());
         login(email, PASSWORD); // password unchanged
@@ -88,9 +96,9 @@ class PeopleTest extends IntegrationTest {
         verify(emailSender, timeout(5000)).send(eq(email), eq("Confirm your email"), body.capture());
         var m = Pattern.compile("token=([A-Za-z0-9_-]+)").matcher(body.getValue());
         assertThat(m.find()).isTrue();
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + first + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(first)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + m.group(1) + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(m.group(1))))
                 .andExpect(status().isNoContent());
         // Unknown email: same answer.
         mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"nobody@st.knust.edu.gh\"}"))
@@ -195,16 +203,15 @@ class PeopleTest extends IntegrationTest {
     }
 
     @Test
-    void preRegisteringSomeoneElsesEmailDoesNotGiveAccess() throws Exception {
+    void onlyTheMailboxOwnerEverChoosesThePassword() throws Exception {
         String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
-        // Attacker signs up first with their own password but can't read the mailbox.
+        // An attacker signing up first or again can't set a password: sign-up takes none.
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"fullName\":\"Attacker\",\"password\":\"Attacker-Pass-1\"}".formatted(email)))
                 .andExpect(status().isAccepted());
         clearInvocations(emailSender);
-        // The real owner signs up later and clicks their link.
         String token = signUp(email);
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
                 .andExpect(status().isNoContent());
         login(email, PASSWORD);
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -214,16 +221,16 @@ class PeopleTest extends IntegrationTest {
     @Test
     void namesCannotCarryLinksAndEmailsDoNotEchoThem() throws Exception {
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Win a prize at https://evil.example\",\"password\":\"%s\"}"
-                        .formatted(UUID.randomUUID().toString().substring(0, 6), PASSWORD)))
+                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Win a prize at https://evil.example\"}"
+                        .formatted(UUID.randomUUID().toString().substring(0, 6))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.fullName").exists());
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Ama\\nClick here\",\"password\":\"%s\"}"
-                        .formatted(UUID.randomUUID().toString().substring(0, 6), PASSWORD)))
+                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Ama\\nClick here\"}"
+                        .formatted(UUID.randomUUID().toString().substring(0, 6))))
                 .andExpect(status().isBadRequest());
         String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"fullName\":\"Kwabena O'Neil-Asare\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .content("{\"email\":\"%s\",\"fullName\":\"Kwabena O'Neil-Asare\"}".formatted(email)))
                 .andExpect(status().isAccepted());
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(emailSender, timeout(5000)).send(eq(email), eq("Confirm your email"), body.capture());
@@ -239,7 +246,14 @@ class PeopleTest extends IntegrationTest {
                 .content("{\"fullName\":\"Ama Student\",\"enabled\":false,\"roleIds\":[\"%s\"]}"
                         .formatted(roles.findByName("RESIDENT").orElseThrow().getId())))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))
                 .andExpect(status().isBadRequest());
+        // Asking for a new link or signing up again doesn't revive it.
+        clearInvocations(emailSender);
+        mvc.perform(post("/api/auth/resend-verification").contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"" + email + "\"}"))
+                .andExpect(status().isAccepted());
+        mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"fullName\":\"Ama Student\"}".formatted(email))).andExpect(status().isAccepted());
+        org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.after(1500).never()).send(eq(email), anyString(), anyString());
     }
 }
