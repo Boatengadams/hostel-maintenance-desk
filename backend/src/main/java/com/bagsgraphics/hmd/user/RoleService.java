@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.bagsgraphics.hmd.audit.AuditService;
 import com.bagsgraphics.hmd.common.ApiException;
+import com.bagsgraphics.hmd.common.CurrentUser;
 import com.bagsgraphics.hmd.user.UserDtos.PermissionResponse;
 import com.bagsgraphics.hmd.user.UserDtos.RoleRequest;
 import com.bagsgraphics.hmd.user.UserDtos.RoleResponse;
@@ -41,6 +42,7 @@ public class RoleService {
             throw ApiException.conflict("role_exists", "A role with this name already exists.");
         }
         validatePermissions(req);
+        requireHolds(req.permissions());
         Role role = new Role(req.name(), req.description());
         role.setPermissions(req.permissions());
         roles.save(role);
@@ -52,6 +54,9 @@ public class RoleService {
     public RoleResponse update(UUID id, RoleRequest req) {
         Role role = find(id);
         validatePermissions(req);
+        // You can't edit a role that holds more than you, or add permissions you don't hold.
+        requireHolds(role.getPermissions());
+        requireHolds(req.permissions());
         if (role.isSystemRole() && !role.getName().equals(req.name())) {
             throw ApiException.badRequest("system_role", "System roles cannot be renamed.");
         }
@@ -71,6 +76,7 @@ public class RoleService {
     @Transactional
     public void delete(UUID id) {
         Role role = find(id);
+        requireHolds(role.getPermissions());
         if (role.isSystemRole()) {
             throw ApiException.badRequest("system_role", "System roles cannot be deleted.");
         }
@@ -83,6 +89,13 @@ public class RoleService {
 
     private Role find(UUID id) {
         return roles.findById(id).orElseThrow(() -> ApiException.notFound("Role"));
+    }
+
+    /** Stops privilege escalation: a caller may only grant, edit or delete permissions they hold themselves. */
+    private static void requireHolds(java.util.Collection<String> permissions) {
+        permissions.stream().filter(p -> !CurrentUser.hasAuthority(p)).findFirst().ifPresent(p -> {
+            throw ApiException.forbidden("You cannot manage a role with permissions you do not have (" + p + ").");
+        });
     }
 
     private void validatePermissions(RoleRequest req) {

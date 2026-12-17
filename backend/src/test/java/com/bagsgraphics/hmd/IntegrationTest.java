@@ -35,7 +35,8 @@ import com.bagsgraphics.hmd.user.UserRepository;
         "app.bootstrap.admin-email=" + IntegrationTest.ADMIN_EMAIL,
         "app.bootstrap.admin-password=" + IntegrationTest.ADMIN_PASSWORD,
         "app.storage.local-dir=target/test-uploads",
-        "app.rate-limit.auth-per-minute=10000"
+        "app.rate-limit.auth-per-minute=10000",
+        "spring.flyway.locations=classpath:db/migration,classpath:db/demo"
 })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)

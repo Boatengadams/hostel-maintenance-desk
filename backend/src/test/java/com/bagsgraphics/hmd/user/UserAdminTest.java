@@ -205,4 +205,34 @@ class UserAdminTest extends IntegrationTest {
                         .content("{\"fullName\":\"Renamed\",\"enabled\":true,\"roleIds\":[\"%s\"]}".formatted(roleId("USER"))))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void roleEditorsCannotGrantThemselvesMore() throws Exception {
+        String admin = adminToken();
+        String name = "ROLEED_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase().replace('-', '_');
+        String roleId = JsonPath.read(mvc.perform(post("/api/admin/roles").header("Authorization", bearer(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"%s\",\"permissions\":[\"roles:read\",\"roles:write\"]}".formatted(name)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        User editor = newUser();
+        mvc.perform(put("/api/admin/users/" + editor.getId()).header("Authorization", bearer(admin)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Editor\",\"enabled\":true,\"roleIds\":[\"%s\"]}".formatted(roleId)))
+                .andExpect(status().isOk());
+        String e = token(editor.getEmail(), PASSWORD);
+
+        // Can't add users:write to their own role, can't create a stronger role, can't touch ADMIN.
+        mvc.perform(put("/api/admin/roles/" + roleId).header("Authorization", bearer(e)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"%s\",\"permissions\":[\"roles:read\",\"roles:write\",\"users:write\"]}".formatted(name)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/roles").header("Authorization", bearer(e)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"SNEAKY\",\"permissions\":[\"audit:read\"]}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/roles/" + roleId("ADMIN")).header("Authorization", bearer(e)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ADMIN\",\"permissions\":[\"roles:read\"]}"))
+                .andExpect(status().isForbidden());
+        // Can still make a role within their own permissions.
+        mvc.perform(post("/api/admin/roles").header("Authorization", bearer(e)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"%s_X\",\"permissions\":[\"roles:read\"]}".formatted(name)))
+                .andExpect(status().isCreated());
+    }
 }

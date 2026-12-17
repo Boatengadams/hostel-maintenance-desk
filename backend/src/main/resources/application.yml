@@ -11,6 +11,8 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+    # Add ,classpath:db/demo to load invented demo hostels and rooms (never in production).
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
   servlet:
     multipart:
       max-file-size: ${UPLOAD_MAX_SIZE:10MB}
