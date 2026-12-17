@@ -94,6 +94,34 @@ public class FileService {
         audit.record("FILE_DELETED", "file", id.toString(), f.getOriginalName());
     }
 
+    /** For modules that attach uploads to their records: the file must exist, belong to the owner and be an image. */
+    @Transactional(readOnly = true)
+    public StoredFile requireOwnedImage(UUID fileId, UUID ownerId) {
+        StoredFile f = repo.findById(fileId).filter(x -> x.getOwnerId().equals(ownerId))
+                .orElseThrow(() -> ApiException.badRequest("bad_photo", "One of the photos was not found. Upload it again."));
+        if (!f.getContentType().startsWith("image/")) {
+            throw ApiException.badRequest("bad_photo", "Only photos (JPEG, PNG or WebP) can be attached.");
+        }
+        return f;
+    }
+
+    /** Read a file after the CALLER has checked access through its own rules (e.g. ticket viewers). */
+    @Transactional(readOnly = true)
+    public FileContent openAsSystem(UUID id) {
+        StoredFile f = repo.findById(id).orElseThrow(() -> ApiException.notFound("File"));
+        return new FileContent(f, storage.get(f.getStorageKey()));
+    }
+
+    /** Delete without a signed-in user (retention jobs). */
+    @Transactional
+    public void deleteAsSystem(UUID id, String reason) {
+        repo.findById(id).ifPresent(f -> {
+            repo.delete(f);
+            storage.delete(f.getStorageKey());
+            audit.recordAs(null, null, "FILE_DELETED", "file", id.toString(), reason);
+        });
+    }
+
     /** Owners see their own files; files:manage-all sees everything. Others get 404, not 403, to hide existence. */
     private StoredFile findAllowed(UUID id) {
         StoredFile f = repo.findById(id).orElseThrow(() -> ApiException.notFound("File"));
