@@ -37,7 +37,10 @@ public class PeopleController {
         this.signup = signup;
     }
 
-    public record SignupRequest(@NotBlank @Email @Size(max = 254) String email, @NotBlank @Size(max = 120) String fullName,
+    /** Names: letters (any language), spaces and . ' - only. No links or line breaks can reach an email. */
+    public record SignupRequest(@NotBlank @Email @Size(max = 254) String email,
+                                @NotBlank @Size(max = 120)
+                                @jakarta.validation.constraints.Pattern(regexp = "\\p{L}[\\p{L} .'-]*", message = "use letters, spaces and . ' - only") String fullName,
                                 @NotBlank @Size(min = 10, max = 128, message = "must be 10 to 128 characters") String password) {}
 
     public record EmailRequest(@NotBlank @Email String email) {}

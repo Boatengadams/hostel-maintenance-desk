@@ -28,8 +28,15 @@ public class UserService {
     private final RefreshTokenRepository refreshTokens;
     private final AuditService audit;
 
+    /** Published (inside the transaction) when an admin disables an account. */
+    public record UserDisabled(UUID userId) {}
+
+    private final org.springframework.context.ApplicationEventPublisher events;
+
     public UserService(UserRepository users, RoleRepository roles, PasswordEncoder passwordEncoder,
-                       RefreshTokenRepository refreshTokens, AuditService audit) {
+                       RefreshTokenRepository refreshTokens, AuditService audit,
+                       org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.users = users;
         this.roles = roles;
         this.passwordEncoder = passwordEncoder;
@@ -80,8 +87,11 @@ public class UserService {
         user.setFullName(req.fullName());
         user.setEnabled(req.enabled());
         user.setRoles(newRoles);
-        if (wasEnabled && !req.enabled()) {
-            refreshTokens.revokeAllForUser(user.getId(), java.time.Instant.now());
+        if (!req.enabled()) {
+            if (wasEnabled) {
+                refreshTokens.revokeAllForUser(user.getId(), java.time.Instant.now());
+            }
+            events.publishEvent(new UserDisabled(user.getId()));
         }
         audit.record("USER_UPDATED", "user", id.toString(),
                 "enabled=" + req.enabled() + ", roles=" + user.roleNames());

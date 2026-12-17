@@ -193,4 +193,53 @@ class PeopleTest extends IntegrationTest {
         assertThatThrownBy(() -> PhoneNumbers.normalizeGhana("0912345678")).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> PhoneNumbers.normalizeGhana(null)).isInstanceOf(ApiException.class);
     }
+
+    @Test
+    void preRegisteringSomeoneElsesEmailDoesNotGiveAccess() throws Exception {
+        String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
+        // Attacker signs up first with their own password but can't read the mailbox.
+        mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"fullName\":\"Attacker\",\"password\":\"Attacker-Pass-1\"}".formatted(email)))
+                .andExpect(status().isAccepted());
+        clearInvocations(emailSender);
+        // The real owner signs up later and clicks their link.
+        String token = signUp(email);
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isNoContent());
+        login(email, PASSWORD);
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"Attacker-Pass-1\"}".formatted(email))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void namesCannotCarryLinksAndEmailsDoNotEchoThem() throws Exception {
+        mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Win a prize at https://evil.example\",\"password\":\"%s\"}"
+                        .formatted(UUID.randomUUID().toString().substring(0, 6), PASSWORD)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.fullName").exists());
+        mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"x%s@st.knust.edu.gh\",\"fullName\":\"Ama\\nClick here\",\"password\":\"%s\"}"
+                        .formatted(UUID.randomUUID().toString().substring(0, 6), PASSWORD)))
+                .andExpect(status().isBadRequest());
+        String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
+        mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"fullName\":\"Kwabena O'Neil-Asare\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
+        verify(emailSender, timeout(5000)).send(eq(email), eq("Confirm your email"), body.capture());
+        assertThat(body.getValue()).doesNotContain("Kwabena");
+    }
+
+    @Test
+    void adminDisablingAnUnverifiedAccountKillsItsLink() throws Exception {
+        String email = "s" + UUID.randomUUID().toString().substring(0, 8) + "@st.knust.edu.gh";
+        String token = signUp(email);
+        User u = users.findByEmail(email).orElseThrow();
+        mvc.perform(put("/api/admin/users/" + u.getId()).header("Authorization", bearer(adminToken())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Ama Student\",\"enabled\":false,\"roleIds\":[\"%s\"]}"
+                        .formatted(roles.findByName("RESIDENT").orElseThrow().getId())))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"" + token + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

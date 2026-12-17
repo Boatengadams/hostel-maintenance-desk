@@ -57,11 +57,17 @@ public class SignupService {
             throw ApiException.badRequest("email_domain_not_allowed",
                     "Use your university email (" + String.join(" or ", signup.allowedDomains().stream().map(d -> "@" + d).toList()) + ").");
         }
+        // Always hash, so both branches take the same time (no account discovery by timing).
+        String hash = passwordEncoder.encode(password);
         var existing = users.findByEmail(addr);
         if (existing.isPresent()) {
             User u = existing.get();
             if (awaitingVerification(u)) {
-                sendLink(u); // never verified: send a fresh link
+                // Whoever clicks the new link proves they own the mailbox, so their password wins
+                // (stops someone pre-registering another student's email with their own password).
+                u.setPasswordHash(hash);
+                u.setFullName(fullName);
+                sendLink(u);
             } else {
                 email.send(addr, "You already have an account",
                         "Someone (probably you) tried to sign up with this email, but it already has an account.\n\n"
@@ -70,7 +76,7 @@ public class SignupService {
             return;
         }
         var resident = roles.findByName("RESIDENT").orElseThrow(() -> new IllegalStateException("RESIDENT role missing"));
-        User u = new User(addr, fullName, passwordEncoder.encode(password));
+        User u = new User(addr, fullName, hash);
         u.setEnabled(false);
         u.setRoles(Set.of(resident));
         users.save(u);
@@ -84,6 +90,12 @@ public class SignupService {
         users.findByEmail(User.normalizeEmail(rawEmail))
                 .filter(this::awaitingVerification)
                 .ifPresent(this::sendLink);
+    }
+
+    /** An admin disabling an account kills its pending links, so a link can't re-enable it. */
+    @org.springframework.context.event.EventListener
+    public void onUserDisabled(com.bagsgraphics.hmd.user.UserService.UserDisabled event) {
+        verifications.expireAllForUser(event.userId(), Instant.now());
     }
 
     @Transactional
@@ -110,7 +122,8 @@ public class SignupService {
         String raw = Tokens.newOpaqueToken();
         verifications.save(new EmailVerification(u.getId(), Tokens.sha256(raw), now.plus(LINK_TTL)));
         email.send(u.getEmail(), "Confirm your email",
-                "Hello " + u.getFullName() + ",\n\nConfirm your email to start reporting hostel faults. The link works once and expires in 24 hours:\n"
+                // No user-typed text in this email: the address isn't verified yet.
+                "Hello,\n\nConfirm your email to start reporting hostel faults. The link works once and expires in 24 hours:\n"
                         + app.frontendUrl() + "/verify-email?token=" + raw
                         + "\n\nIf you did not sign up, ignore this email.");
     }
