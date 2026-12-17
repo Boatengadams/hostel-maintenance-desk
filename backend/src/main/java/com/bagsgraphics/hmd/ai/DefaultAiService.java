@@ -33,7 +33,7 @@ public class DefaultAiService implements AiService {
         String error = null;
         if (claude.available()) {
             try {
-                Optional<String> text = claude.complete(req.system(), req.prompt());
+                Optional<String> text = claude.complete(req.system(), req.prompt(), req.images());
                 if (text.isPresent()) {
                     return logged(req.task(), req.prompt(), new CompletionResult(text.get(), "claude", claude.model(), false), start, null);
                 }

@@ -17,7 +17,21 @@ public interface AiService {
      * @param prompt       the user content; keep personal data to the minimum the task needs
      * @param fallbackText what to return when AI is unavailable
      */
-    record CompletionRequest(String task, String system, String prompt, String fallbackText) {}
+    record CompletionRequest(String task, String system, String prompt, String fallbackText, List<Image> images) {
+        public CompletionRequest(String task, String system, String prompt, String fallbackText) {
+            this(task, system, prompt, fallbackText, List.of());
+        }
+
+        public CompletionRequest {
+            images = images == null ? List.of() : List.copyOf(images);
+        }
+    }
+
+    /**
+     * A picture for the model to look at (JPEG, PNG, GIF or WebP, ideally under 1 MB).
+     * Only send photos the user was told would go to an AI service.
+     */
+    record Image(byte[] data, String mediaType) {}
 
     record CompletionResult(String text, String provider, String model, boolean fallback) {}
 

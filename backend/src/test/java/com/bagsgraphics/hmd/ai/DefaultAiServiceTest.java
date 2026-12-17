@@ -82,12 +82,12 @@ class DefaultAiServiceTest {
     @Test
     void completeUsesClaudeThenFallbackText() {
         when(claude.available()).thenReturn(true);
-        when(claude.complete(anyString(), anyString())).thenReturn(Optional.of("A short summary."));
+        when(claude.complete(anyString(), anyString(), any())).thenReturn(Optional.of("A short summary."));
         var ok = ai.complete(new CompletionRequest("summary", "Summarise", "long text", "Summary unavailable."));
         assertThat(ok.text()).isEqualTo("A short summary.");
         assertThat(ok.fallback()).isFalse();
 
-        when(claude.complete(anyString(), anyString())).thenThrow(new RuntimeException("boom"));
+        when(claude.complete(anyString(), anyString(), any())).thenThrow(new RuntimeException("boom"));
         var fb = ai.complete(new CompletionRequest("summary", "Summarise", "long text", "Summary unavailable."));
         assertThat(fb.text()).isEqualTo("Summary unavailable.");
         assertThat(fb.fallback()).isTrue();
@@ -115,5 +115,16 @@ class DefaultAiServiceTest {
         assertThat(RuleBasedAi.classify(null, labels)).isEqualTo("normal");
         assertThatThrownBy(() -> RuleBasedAi.classify("x", Map.of())).isInstanceOf(IllegalArgumentException.class);
         verify(repo, never()).save(any());
+    }
+
+    @Test
+    void imagesArePassedToClaude() {
+        when(claude.available()).thenReturn(true);
+        var img = new AiService.Image(new byte[] {1, 2, 3}, "image/jpeg");
+        when(claude.complete(anyString(), anyString(), org.mockito.ArgumentMatchers.eq(List.of(img))))
+                .thenReturn(Optional.of("Looks like a scorched socket."));
+        var r = ai.complete(new CompletionRequest("photo", "Describe", "What is wrong?", "F", List.of(img)));
+        assertThat(r.text()).isEqualTo("Looks like a scorched socket.");
+        assertThat(new CompletionRequest("t", "s", "p", "F", null).images()).isEmpty();
     }
 }

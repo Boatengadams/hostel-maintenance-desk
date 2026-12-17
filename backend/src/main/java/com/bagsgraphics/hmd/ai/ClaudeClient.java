@@ -1,12 +1,19 @@
 package com.bagsgraphics.hmd.ai;
 
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.models.beta.messages.BetaBase64ImageSource;
+import com.anthropic.models.beta.messages.BetaContentBlockParam;
+import com.anthropic.models.beta.messages.BetaImageBlockParam;
 import com.anthropic.models.beta.messages.BetaMessage;
+import com.anthropic.models.beta.messages.BetaTextBlockParam;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 
@@ -47,6 +54,10 @@ public class ClaudeClient {
     }
 
     public Optional<String> complete(String system, String prompt) {
+        return complete(system, prompt, List.of());
+    }
+
+    public Optional<String> complete(String system, String prompt, List<AiService.Image> images) {
         if (client == null) {
             return Optional.empty();
         }
@@ -54,8 +65,23 @@ public class ClaudeClient {
                 .model(cfg.model())
                 .maxTokens(cfg.maxTokens())
                 .system(system)
-                .outputConfig(BetaOutputConfig.builder().effort(effort()).build())
-                .addUserMessage(prompt);
+                .outputConfig(BetaOutputConfig.builder().effort(effort()).build());
+        if (images.isEmpty()) {
+            params.addUserMessage(prompt);
+        } else {
+            // Images first, then the text that refers to them.
+            List<BetaContentBlockParam> blocks = new ArrayList<>();
+            for (AiService.Image img : images) {
+                blocks.add(BetaContentBlockParam.ofImage(BetaImageBlockParam.builder()
+                        .source(BetaBase64ImageSource.builder()
+                                .data(Base64.getEncoder().encodeToString(img.data()))
+                                .mediaType(BetaBase64ImageSource.MediaType.of(img.mediaType()))
+                                .build())
+                        .build()));
+            }
+            blocks.add(BetaContentBlockParam.ofText(BetaTextBlockParam.builder().text(prompt).build()));
+            params.addUserMessageOfContentBlockParams(blocks);
+        }
         if (cfg.serverFallbacks()) {
             params.addBeta(FALLBACK_BETA).putAdditionalBodyProperty("fallbacks", JsonValue.from("default"));
         }
