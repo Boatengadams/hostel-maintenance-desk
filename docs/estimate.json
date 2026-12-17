@@ -1,0 +1,19 @@
+{
+  "project": "Hostel Maintenance Desk (Group 14)",
+  "risk": "medium",
+  "items": [
+    { "name": "Setup: copy template, rename, identity tokens, V2 migration, seed data", "low": 4, "likely": 6, "high": 9 },
+    { "name": "Template upgrade: AiService image input (reusable by later systems)", "low": 3, "likely": 5, "high": 8 },
+    { "name": "campus: hostels, rooms, categories, overdue times + admin screens", "low": 7, "likely": 10, "high": 14 },
+    { "name": "people: resident sign-up + notice, artisans, manager scope", "low": 8, "likely": 11, "high": 16 },
+    { "name": "ticket: report form + photos, status machine, log, my tickets, queue, confirm/reopen/cancel, auto-close, retention", "low": 18, "likely": 24, "high": 32 },
+    { "name": "triage: AI + keyword fallback, manager confirm/correct", "low": 8, "likely": 11, "high": 16 },
+    { "name": "booking: suggestions, clash-free booking, day sheet, artisan updates", "low": 14, "likely": 18, "high": 26 },
+    { "name": "alerts: notifications, WhatsApp links, live updates (SSE)", "low": 8, "likely": 11, "high": 16 },
+    { "name": "insights: summary figures dashboard", "low": 6, "likely": 9, "high": 13 },
+    { "name": "UX design: flows, screens, visual identity", "low": 8, "likely": 12, "high": 16 },
+    { "name": "Quality gates: e2e journeys, 360 px, accessibility, security review fixes", "low": 12, "likely": 16, "high": 22 },
+    { "name": "Handover: README, user guide per role, handover doc, case study", "low": 6, "likely": 9, "high": 12 },
+    { "name": "Deployment to a host + backups (when the client picks a host)", "low": 3, "likely": 5, "high": 8, "package": "standard" }
+  ]
+}
