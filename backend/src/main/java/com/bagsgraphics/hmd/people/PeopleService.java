@@ -120,6 +120,12 @@ public class PeopleService {
         return artisans.findById(userId);
     }
 
+    /** Row lock so bookings for one artisan happen one at a time (avoids deadlocks on the no-overlap constraint). */
+    @Transactional
+    public void lockArtisan(UUID userId) {
+        jdbc.queryForList("select user_id from artisans where user_id = ? for update", UUID.class, userId);
+    }
+
     @Transactional(readOnly = true)
     public List<Artisan> activeArtisansFor(UUID categoryId) {
         return artisans.findActiveSkilledIn(categoryId);
