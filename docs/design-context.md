@@ -15,7 +15,10 @@ BAGSGRAPHICS TECHNOLOGIES · 17 December 2026 · method: bg-design-context
 - **What makes it different:** it replaces word of mouth and WhatsApp with a record. The AI sorts each report, but a person always decides.
 - **The one action:** a student → "Report a fault"; a manager → "Book"; an artisan → the next job's status button.
 
-## 2. References (BAGS asked us to suggest; awaiting approval)
+## 2. References
+**Lead reference (chosen by BAGS, 17 Dec 2026):** a screenshot of a white-and-green hotel-booking mobile UI kit that BAGS supplied (seen). What we take: white screens with one confident green; soft rounded cards; pill buttons; pill filter tabs (Ongoing/Completed/Cancelled → Active/Fixed/Closed); a bottom tab bar on phones; full-width primary buttons; a success dialog after an action; a star-rating step; a profile list with a sign-out confirmation sheet. What we don't take: its layouts one-to-one, hotel imagery, payment and QR screens, card art, or any text. Our screens are built around faults, rooms and visits.
+
+Supporting references (suggested by us):
 | Reference | What to learn | What not to take | Seen? |
 |---|---|---|---|
 | GOV.UK Design System, question pages | One question per screen, plain words, big tap targets, errors at the field. Ideal for the 2-minute report form | Their crown, typeface and blue/black look | Seen (screenshot, 17 Dec) |
@@ -52,4 +55,6 @@ MaintainX and UpKeep were read only as text: their feature lists and navigation.
 - Students: plain words, clear times ("Thu 18 Dec, 10:00–12:00"), and a visible sign-out for shared phones.
 
 ## 7. Directions
-Three directions are in [design-directions.html](design-directions.html). **BAGS picks one (parts may be mixed).**
+Three directions are in [design-directions.html](design-directions.html). **Decision (BAGS, 17 Dec 2026): build in the style of BAGS's own reference** (white + green, rounded, mobile-app feel), keeping one idea from B · Signal: red and amber marks for Emergency and High priority only.
+
+Tokens: green `#16a34a`-family accent (our own shade `#119a52`), white surfaces on a `#f4f7f5` canvas, ink `#0f1a14`, radius 16 px for cards and fully rounded buttons, system sans (no web font, for speed). Motion: small.

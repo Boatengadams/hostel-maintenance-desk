@@ -1,0 +1,371 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, errorMessage } from "../../lib/api";
+import { priorityLabel, type Category, type Hostel, type Priority, type Room } from "../../lib/hmd";
+import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, Input, PageHeader, PillTabs, Select, SkeletonRows, Table, Td, THead, Th, Tr, useToast } from "../../ui";
+
+type Tab = "hostels" | "trades" | "times" | "managers";
+
+/** FR16/FR19/NFR6: places, trades, overdue times and manager scope are data, edited here. */
+export function CatalogPage() {
+  const [tab, setTab] = useState<Tab>("hostels");
+  return (
+    <>
+      <PageHeader title="Hostels & trades" description="Places, fault categories, overdue times and who manages which hostel." />
+      <PillTabs
+        label="Section"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "hostels", label: "Hostels & rooms" },
+          { value: "trades", label: "Trades" },
+          { value: "times", label: "Overdue times" },
+          { value: "managers", label: "Managers" },
+        ]}
+      />
+      <div className="mt-4">
+        {tab === "hostels" && <Hostels />}
+        {tab === "trades" && <Trades />}
+        {tab === "times" && <Times />}
+        {tab === "managers" && <Managers />}
+      </div>
+    </>
+  );
+}
+
+function useSave<T>(fn: (v: T) => Promise<unknown>, keys: string[][], done: string) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      toast.success(done);
+      keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+}
+
+function Hostels() {
+  const hostels = useQuery({ queryKey: ["admin", "hostels"], queryFn: () => api<Hostel[]>("/api/admin/hostels") });
+  const [selected, setSelected] = useState<string>("");
+  const [name, setName] = useState("");
+  const add = useSave((n: string) => api("/api/admin/hostels", { method: "POST", body: { name: n, active: true } }), [["admin", "hostels"], ["hostels"]], "Hostel added.");
+  const hostelId = selected || hostels.data?.[0]?.id || "";
+  return (
+    <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+      <Card title="Hostels">
+        {hostels.isPending ? (
+          <SkeletonRows rows={2} />
+        ) : hostels.isError ? (
+          <ErrorState message={errorMessage(hostels.error)} />
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {hostels.data.map((h) => (
+              <li key={h.id}>
+                <button
+                  type="button"
+                  aria-pressed={h.id === hostelId}
+                  onClick={() => setSelected(h.id)}
+                  className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm ${h.id === hostelId ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
+                >
+                  {h.name} {!h.active && <Badge>Closed</Badge>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="mt-4 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) add.mutate(name.trim(), { onSuccess: () => setName("") });
+          }}
+        >
+          <Input aria-label="New hostel name" placeholder="New hostel name" value={name} onChange={(e) => setName(e.target.value)} />
+          <Button type="submit" loading={add.isPending}>
+            Add
+          </Button>
+        </form>
+      </Card>
+      {hostelId && <Rooms hostelId={hostelId} />}
+    </div>
+  );
+}
+
+function Rooms({ hostelId }: { hostelId: string }) {
+  const rooms = useQuery({ queryKey: ["admin", "rooms", hostelId], queryFn: () => api<Room[]>(`/api/admin/hostels/${hostelId}/rooms`) });
+  const [block, setBlock] = useState("A");
+  const [from, setFrom] = useState(1);
+  const [to, setTo] = useState(10);
+  const [capacity, setCapacity] = useState(4);
+  const addRange = useSave(
+    () => api(`/api/admin/hostels/${hostelId}/rooms/range`, { method: "POST", body: { block, from, to, capacity } }),
+    [["admin", "rooms", hostelId], ["rooms", hostelId]],
+    "Rooms added.",
+  );
+  const toggle = useSave(
+    (r: Room) => api(`/api/admin/rooms/${r.id}`, { method: "PUT", body: { capacity: r.capacity, active: !r.active } }),
+    [["admin", "rooms", hostelId]],
+    "Room updated.",
+  );
+  return (
+    <Card title="Rooms">
+      <form
+        className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5 sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          addRange.mutate(undefined);
+        }}
+      >
+        <Field label="Block">{(a) => <Input {...a} value={block} onChange={(e) => setBlock(e.target.value)} />}</Field>
+        <Field label="From no.">{(a) => <Input {...a} type="number" min={1} value={from} onChange={(e) => setFrom(Number(e.target.value))} />}</Field>
+        <Field label="To no.">{(a) => <Input {...a} type="number" min={1} value={to} onChange={(e) => setTo(Number(e.target.value))} />}</Field>
+        <Field label="Beds">{(a) => <Input {...a} type="number" min={1} max={20} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />}</Field>
+        <Button type="submit" loading={addRange.isPending}>
+          Add rooms
+        </Button>
+      </form>
+      {rooms.isPending ? (
+        <SkeletonRows rows={3} />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {rooms.data?.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              title={r.active ? "Click to close this room" : "Click to reopen this room"}
+              onClick={() => toggle.mutate(r)}
+              className={`rounded-full border px-3 py-1 text-sm ${r.active ? "border-line-strong" : "border-dashed border-line-strong text-ink-subtle line-through"}`}
+            >
+              {r.roomNo}
+            </button>
+          ))}
+          {rooms.data?.length === 0 && <p className="text-sm text-ink-muted">No rooms yet. Add a block above.</p>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Trades() {
+  const cats = useQuery({ queryKey: ["admin", "categories"], queryFn: () => api<Category[]>("/api/admin/categories") });
+  const [editing, setEditing] = useState<Category | "new" | null>(null);
+  return (
+    <Card title="Trades and keywords" actions={<Button size="sm" onClick={() => setEditing("new")}>Add trade</Button>}>
+      <p className="mb-3 text-sm text-ink-muted">Keywords sort reports when the AI is unavailable. The last trade in the list catches everything else.</p>
+      {cats.isPending ? (
+        <SkeletonRows />
+      ) : (
+        <Table caption="Trades">
+          <THead>
+            <Tr>
+              <Th>Trade</Th>
+              <Th>Keywords</Th>
+              <Th>Status</Th>
+              <Th>
+                <span className="sr-only">Actions</span>
+              </Th>
+            </Tr>
+          </THead>
+          <tbody>
+            {cats.data?.map((c) => (
+              <Tr key={c.id}>
+                <Td className="font-medium">{c.name}</Td>
+                <Td className="max-w-md text-ink-muted">{c.keywords.join(", ") || "–"}</Td>
+                <Td>{c.active ? <Badge tone="success">Active</Badge> : <Badge>Off</Badge>}</Td>
+                <Td className="text-right">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(c)}>
+                    Edit
+                  </Button>
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {editing && <TradeDialog cat={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </Card>
+  );
+}
+
+function TradeDialog({ cat, onClose }: { cat: Category | null; onClose: () => void }) {
+  const [name, setName] = useState(cat?.name ?? "");
+  const [keywords, setKeywords] = useState(cat?.keywords.join(", ") ?? "");
+  const [order, setOrder] = useState(cat?.sortOrder ?? 100);
+  const [active, setActive] = useState(cat?.active ?? true);
+  const save = useSave(
+    () => {
+      const body = { name, keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean), active, sortOrder: order };
+      return cat ? api(`/api/admin/categories/${cat.id}`, { method: "PUT", body }) : api("/api/admin/categories", { method: "POST", body });
+    },
+    [["admin", "categories"], ["categories"]],
+    "Trade saved.",
+  );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={cat ? `Edit ${cat.name}` : "Add trade"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={save.isPending} disabled={!name.trim()} onClick={() => save.mutate(undefined, { onSuccess: onClose })}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Name">{(a) => <Input {...a} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Keywords" hint="Comma-separated, e.g. tap, pipe, leak">
+          {(a) => <Input {...a} value={keywords} onChange={(e) => setKeywords(e.target.value)} />}
+        </Field>
+        <Field label="Order in lists">{(a) => <Input {...a} type="number" value={order} onChange={(e) => setOrder(Number(e.target.value))} />}</Field>
+        <Checkbox label="Active" checked={active} onChange={(e) => setActive(e.target.checked)} />
+      </div>
+    </Dialog>
+  );
+}
+
+interface Sla {
+  priority: Priority;
+  hours: number;
+  keywords: string[];
+}
+
+function Times() {
+  const slas = useQuery({ queryKey: ["admin", "sla"], queryFn: () => api<Sla[]>("/api/admin/sla") });
+  const save = useSave((s: Sla) => api(`/api/admin/sla/${s.priority}`, { method: "PUT", body: { hours: s.hours, keywords: s.keywords } }), [["admin", "sla"]], "Saved. Applies to tickets sorted from now on.");
+  return (
+    <Card title="When is a ticket overdue?">
+      {slas.isPending ? (
+        <SkeletonRows rows={4} />
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {slas.data?.map((s) => (
+            <SlaRow key={s.priority} sla={s} onSave={(v) => save.mutate(v)} saving={save.isPending} />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function SlaRow({ sla, onSave, saving }: { sla: Sla; onSave: (s: Sla) => void; saving: boolean }) {
+  const [hours, setHours] = useState(sla.hours);
+  const [kw, setKw] = useState(sla.keywords.join(", "));
+  return (
+    <li className="grid gap-3 rounded-control border border-line p-3 sm:grid-cols-[8rem_7rem_1fr_auto] sm:items-end">
+      <p className="font-semibold">{priorityLabel[sla.priority]}</p>
+      <Field label="Hours">{(a) => <Input {...a} type="number" min={1} value={hours} onChange={(e) => setHours(Number(e.target.value))} />}</Field>
+      <Field label="Keywords for this priority">{(a) => <Input {...a} value={kw} onChange={(e) => setKw(e.target.value)} />}</Field>
+      <Button variant="secondary" loading={saving} onClick={() => onSave({ ...sla, hours, keywords: kw.split(",").map((k) => k.trim()).filter(Boolean) })}>
+        Save
+      </Button>
+    </li>
+  );
+}
+
+interface Manager {
+  id: string;
+  email: string;
+  fullName: string;
+  enabled: boolean;
+  hostelIds: string[];
+}
+
+function Managers() {
+  const managers = useQuery({ queryKey: ["admin", "managers"], queryFn: () => api<Manager[]>("/api/admin/managers") });
+  const hostels = useQuery({ queryKey: ["admin", "hostels"], queryFn: () => api<Hostel[]>("/api/admin/hostels") });
+  const [adding, setAdding] = useState(false);
+  const setScope = useSave(
+    (v: { id: string; hostelIds: string[] }) => api(`/api/admin/managers/${v.id}/hostels`, { method: "PUT", body: { hostelIds: v.hostelIds } }),
+    [["admin", "managers"]],
+    "Hostels updated.",
+  );
+  const name = (id: string) => hostels.data?.find((h) => h.id === id)?.name ?? "?";
+  return (
+    <Card title="Hall managers" actions={<Button size="sm" onClick={() => setAdding(true)}>Add manager</Button>}>
+      <p className="mb-3 text-sm text-ink-muted">A manager sees and acts only on the hostels ticked here.</p>
+      {managers.isPending ? (
+        <SkeletonRows />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {managers.data?.map((m) => (
+            <li key={m.id} className="rounded-control border border-line p-3">
+              <p className="font-semibold">{m.fullName}</p>
+              <p className="text-sm text-ink-subtle">{m.email}</p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {hostels.data?.map((h) => (
+                  <Checkbox
+                    key={h.id}
+                    label={h.name}
+                    checked={m.hostelIds.includes(h.id)}
+                    onChange={(e) =>
+                      setScope.mutate({ id: m.id, hostelIds: e.target.checked ? [...m.hostelIds, h.id] : m.hostelIds.filter((x) => x !== h.id) })
+                    }
+                  />
+                ))}
+              </div>
+              {m.hostelIds.length === 0 && <p className="mt-1 text-xs text-warning">No hostels yet: this manager sees nothing.</p>}
+              <span className="sr-only">Manages {m.hostelIds.map(name).join(", ")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding && <ManagerDialog hostels={hostels.data ?? []} onClose={() => setAdding(false)} />}
+    </Card>
+  );
+}
+
+function ManagerDialog({ hostels, onClose }: { hostels: Hostel[]; onClose: () => void }) {
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [hostelId, setHostelId] = useState("");
+  const save = useSave(
+    () => api("/api/admin/managers", { method: "POST", body: { fullName, email, password, hostelIds: hostelId ? [hostelId] : [] } }),
+    [["admin", "managers"]],
+    "Manager added. Share the first password privately.",
+  );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Add hall manager"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: onClose })}>
+            Add
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Full name">{(a) => <Input {...a} value={fullName} onChange={(e) => setFullName(e.target.value)} />}</Field>
+        <Field label="Email">{(a) => <Input {...a} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>
+        <Field label="First password" hint="At least 10 characters.">
+          {(a) => <Input {...a} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
+        </Field>
+        <Field label="Hostel">
+          {(a) => (
+            <Select {...a} value={hostelId} onChange={(e) => setHostelId(e.target.value)}>
+              <option value="">Choose later</option>
+              {hostels.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
+    </Dialog>
+  );
+}

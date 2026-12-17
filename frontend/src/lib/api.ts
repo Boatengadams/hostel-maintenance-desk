@@ -47,6 +47,10 @@ let accessToken: string | null = null;
 let refreshing: Promise<Session | null> | null = null;
 let onSessionChange: (s: Session | null) => void = () => {};
 
+export function getAccessToken(): string | null {
+  return accessToken;
+}
+
 export function setAccessToken(token: string | null) {
   accessToken = token;
 }

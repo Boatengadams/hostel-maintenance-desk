@@ -34,8 +34,8 @@ export function LoginPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-      <p className="mt-1 text-sm text-ink-muted">Use the email and password your administrator gave you.</p>
+      <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
+      <p className="mt-1 text-sm text-ink-muted">Students, hall managers and artisans.</p>
       <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-4">
         {error && (
           <p role="alert" className="rounded-control border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
@@ -48,12 +48,18 @@ export function LoginPage() {
         <Field label="Password" error={errors.password?.message}>
           {(a) => <Input {...a} type="password" autoComplete="current-password" {...register("password")} />}
         </Field>
-        <Button type="submit" loading={isSubmitting} className="mt-2 w-full">
+        <Button type="submit" size="lg" loading={isSubmitting} className="mt-2">
           Sign in
         </Button>
         <Link to="/forgot-password" className="text-center text-sm text-accent underline-offset-4 hover:underline">
           Forgot your password?
         </Link>
+        <p className="text-center text-sm text-ink-muted">
+          New student?{" "}
+          <Link to="/signup" className="font-semibold text-accent hover:underline">
+            Create an account
+          </Link>
+        </p>
       </form>
     </div>
   );

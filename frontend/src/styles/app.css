@@ -6,35 +6,40 @@
  * Components use ONLY these tokens via Tailwind classes (bg-surface, text-ink-muted, border-line, ...).
  */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  --color-canvas: #f6f7f9;
+  /* Hostel Maintenance Desk: white + one confident green (BAGS's chosen reference), see docs/design-context.md */
+  --color-canvas: #f4f7f5;
   --color-surface: #ffffff;
-  --color-surface-2: #f1f3f6;
-  --color-line: #dfe3e8;
-  --color-line-strong: #c4cbd4;
+  --color-surface-2: #eef3f0;
+  --color-line: #e2e8e4;
+  --color-line-strong: #c9d3cd;
 
-  --color-ink: #111827;
-  --color-ink-muted: #4b5563;
-  --color-ink-subtle: #6b7280;
+  --color-ink: #0f1a14;
+  --color-ink-muted: #46554c;
+  --color-ink-subtle: #6b7a71;
 
-  --color-accent: #1d4ed8;
-  --color-accent-hover: #1e40af;
-  --color-accent-soft: #e8efff;
+  --color-accent: #119a52;
+  --color-accent-hover: #0c7f43;
+  --color-accent-soft: #e4f5ea;
   --color-on-accent: #ffffff;
 
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  --color-success: #067647;
-  --color-success-soft: #e6f4ec;
-  --color-warning: #8a5a00;
-  --color-warning-soft: #fff4dc;
+  /* Priority marks only (idea kept from direction B) */
+  --color-danger: #c8261c;
+  --color-danger-soft: #fde9e7;
+  --color-success: #0b7a40;
+  --color-success-soft: #e4f5ea;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fff1d6;
+  --color-info: #1f5fbf;
+  --color-info-soft: #e6eefb;
 
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1.125rem;
 
-  --shadow-pop: 0 10px 30px -12px rgb(17 24 39 / 0.25);
+  --shadow-pop: 0 12px 32px -14px rgb(15 26 20 / 0.28);
+  --shadow-card: 0 1px 2px rgb(15 26 20 / 0.06);
 }
 
 @layer base {

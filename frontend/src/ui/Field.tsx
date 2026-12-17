@@ -2,7 +2,7 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type Selec
 import { cn } from "./cn";
 
 const control =
-  "w-full rounded-control border bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle " +
+  "w-full rounded-control border bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-subtle " +
   "disabled:bg-surface-2 disabled:text-ink-subtle";
 
 function borderFor(invalid?: boolean) {
@@ -49,7 +49,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10", borderFor(rest["aria-invalid"] === true), className)} {...rest} />;
+  return <input ref={ref} className={cn(control, "h-12", borderFor(rest["aria-invalid"] === true), className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
@@ -66,7 +66,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   ref,
 ) {
   return (
-    <select ref={ref} className={cn(control, "h-10", borderFor(rest["aria-invalid"] === true), className)} {...rest}>
+    <select ref={ref} className={cn(control, "h-12", borderFor(rest["aria-invalid"] === true), className)} {...rest}>
       {children}
     </select>
   );

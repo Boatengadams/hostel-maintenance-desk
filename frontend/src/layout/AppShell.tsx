@@ -1,120 +1,122 @@
-import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
-import { Button, cn } from "../ui";
+import { useLiveUpdates } from "../lib/live";
+import { Button, Icon, cn } from "../ui";
 import { appName, nav } from "./nav";
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
+function Wordmark() {
+  return (
+    <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
+      <span aria-hidden="true" className="grid size-8 place-items-center rounded-xl bg-accent text-on-accent">
+        <Icon name="tool" className="size-4" />
+      </span>
+      <span className="leading-tight">
+        Hostel <span className="text-accent">Maintenance</span> Desk
+      </span>
+    </Link>
+  );
 }
 
 export function AppShell() {
   const { user, can, logout } = useAuth();
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+  useLiveUpdates(!!user);
 
   const unread = useQuery({
     queryKey: ["notifications", "unread-count"],
     queryFn: () => api<{ count: number }>("/api/notifications/unread-count"),
-    refetchInterval: 60_000,
+    refetchInterval: 120_000,
   });
+  const count = unread.data?.count ?? 0;
+  const items = nav.filter((i) => !i.permission || can(i.permission));
+  const tabs = items.filter((i) => i.mobile).slice(0, 5);
 
-  const groups = nav
-    .map((g) => ({ ...g, items: g.items.filter((i) => !i.permission || can(i.permission)) }))
-    .filter((g) => g.items.length > 0);
+  const signOut = async () => {
+    await logout();
+    navigate("/login", { replace: true });
+  };
 
-  const sidebar = (
-    <nav aria-label="Main" className="flex flex-col gap-6 p-4">
-      {groups.map((g, gi) => (
-        <div key={gi} className="flex flex-col gap-1">
-          {g.label && <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-ink-subtle">{g.label}</p>}
-          {g.items.map((item) => (
+  return (
+    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
+        Skip to content
+      </a>
+
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface lg:flex">
+        <div className="flex h-16 items-center px-5">
+          <Wordmark />
+        </div>
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+          {items.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center justify-between rounded-control px-3 py-2 text-sm",
-                  isActive ? "bg-accent-soft font-medium text-accent" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
+                  "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium",
+                  isActive ? "bg-accent-soft text-accent" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
                 )
               }
             >
-              {item.label}
-              {item.to === "/notifications" && (unread.data?.count ?? 0) > 0 && (
-                <span className="rounded-full bg-accent px-1.5 text-xs font-medium text-on-accent">{unread.data?.count}</span>
+              <Icon name={item.icon} />
+              <span className="flex-1">{item.label}</span>
+              {item.to === "/notifications" && count > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-on-accent">{count}</span>
               )}
             </NavLink>
           ))}
+        </nav>
+        <div className="border-t border-line p-3">
+          <p className="truncate px-3 text-sm font-medium">{user?.fullName}</p>
+          <p className="truncate px-3 text-xs text-ink-subtle">{user?.email}</p>
+          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={signOut}>
+            <Icon name="logout" className="size-4" /> Sign out
+          </Button>
         </div>
-      ))}
-    </nav>
-  );
-
-  return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
-        Skip to content
-      </a>
-
-      <aside className="hidden border-r border-line bg-surface lg:block">
-        <div className="flex h-14 items-center border-b border-line px-6">
-          <Link to="/" className="font-semibold tracking-tight">
-            {appName}
-          </Link>
-        </div>
-        {sidebar}
       </aside>
 
-      <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-2 lg:hidden">
-            <Button variant="ghost" size="sm" aria-expanded={menuOpen} aria-controls="mobile-nav" onClick={() => setMenuOpen((o) => !o)}>
-              Menu
-            </Button>
-            <Link to="/" className="font-semibold">
-              {appName}
-            </Link>
-          </div>
-          <div className="ml-auto flex items-center gap-3">
-            <Link to="/account" className="flex items-center gap-2 rounded-control px-2 py-1 text-sm hover:bg-surface-2">
-              <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
-                {initials(user?.fullName ?? "")}
-              </span>
-              <span className="hidden max-w-40 truncate sm:inline">{user?.fullName}</span>
-            </Link>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={async () => {
-                await logout();
-                navigate("/login", { replace: true });
-              }}
-            >
-              Sign out
-            </Button>
-          </div>
+      <div className="flex min-w-0 flex-col pb-20 lg:pb-0">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur lg:hidden">
+          <Wordmark />
         </header>
-
-        {menuOpen && (
-          <div id="mobile-nav" className="border-b border-line bg-surface lg:hidden" onClick={() => setMenuOpen(false)}>
-            {sidebar}
-          </div>
-        )}
-
-        <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           <Outlet />
         </main>
-
-        <footer className="border-t border-line px-6 py-4 text-xs text-ink-subtle">Built by BAGSGRAPHICS TECHNOLOGIES</footer>
+        <footer className="hidden border-t border-line px-6 py-4 text-xs text-ink-subtle lg:block">
+          {appName} · Built by BAGSGRAPHICS TECHNOLOGIES
+        </footer>
       </div>
+
+      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface lg:hidden">
+        <ul className="mx-auto flex max-w-md justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+          {tabs.map((t) => (
+            <li key={t.to} className="flex-1">
+              <NavLink
+                to={t.to}
+                end={t.end}
+                className={({ isActive }) =>
+                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold", isActive ? "text-accent" : "text-ink-subtle")
+                }
+              >
+                {t.to === "/report" ? (
+                  <span className="-mt-5 grid size-12 place-items-center rounded-full bg-accent text-on-accent shadow-pop">
+                    <Icon name="plus" className="size-6" />
+                  </span>
+                ) : (
+                  <Icon name={t.icon} className="size-6" />
+                )}
+                {t.label}
+                {t.to === "/notifications" && count > 0 && (
+                  <span className="absolute right-1/4 top-1 rounded-full bg-accent px-1 text-[10px] text-on-accent">{count}</span>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }

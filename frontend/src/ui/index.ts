@@ -6,3 +6,8 @@ export { Dialog } from "./Dialog";
 export { ToastProvider, useToast } from "./Toast";
 export { Badge, EmptyState, ErrorState, Skeleton, SkeletonRows, Card, PageHeader, Pagination } from "./States";
 export { cn } from "./cn";
+export { PillTabs } from "./Tabs";
+export { Stepper } from "./Stepper";
+export { StarRating } from "./StarRating";
+export { SuccessDialog } from "./SuccessDialog";
+export { Icon, type IconName } from "./Icon";

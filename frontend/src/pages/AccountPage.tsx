@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 import { api, errorMessage, type Me } from "../lib/api";
 import { applyServerErrors } from "../lib/forms";
@@ -18,7 +18,7 @@ const passwordSchema = z
   .refine((v) => v.newPassword === v.confirm, { path: ["confirm"], message: "The passwords do not match" });
 
 export function AccountPage() {
-  const { user, setUser, clear } = useAuth();
+  const { user, setUser, clear, can, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -52,7 +52,16 @@ export function AccountPage() {
 
   return (
     <>
-      <PageHeader title="Your account" description={user?.email} />
+      <PageHeader title="Profile" description={user?.email} />
+      {can("tickets:report") && !can("tickets:manage") && (
+        <Link to="/room" className="mb-6 flex items-center justify-between rounded-card border border-line bg-surface p-4 shadow-card hover:border-accent/50">
+          <span>
+            <span className="block font-semibold">Your room</span>
+            <span className="text-sm text-ink-muted">Moved? Update your hostel, room or phone.</span>
+          </span>
+          <span aria-hidden="true" className="text-accent">›</span>
+        </Link>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Profile">
           <form onSubmit={saveProfile} noValidate className="flex flex-col gap-4">
@@ -82,6 +91,16 @@ export function AccountPage() {
           </form>
         </Card>
       </div>
+      <Button
+        variant="secondary"
+        className="mt-6 w-full sm:w-auto lg:hidden"
+        onClick={async () => {
+          await logout();
+          navigate("/login", { replace: true });
+        }}
+      >
+        Sign out
+      </Button>
     </>
   );
 }

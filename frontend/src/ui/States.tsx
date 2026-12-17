@@ -54,7 +54,7 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
 
 export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-card border border-line bg-surface", className)}>
+    <section className={cn("rounded-card border border-line bg-surface shadow-card", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
           {title && <h2 className="text-sm font-semibold">{title}</h2>}
