@@ -1,15 +1,8 @@
 import type { Fault } from "../../lib/hmd";
-import { AuthImage } from "../tickets/AuthImage";
 import { Icon, cn, iconFor } from "../../ui";
 
-/** The fault's photo when it has one (built-in or uploaded by an admin), otherwise its icon on a tinted tile. */
-export function FaultPicture({ fault, className }: { fault: Pick<Fault, "name" | "icon" | "photoUrl">; className?: string }) {
-  if (fault.photoUrl?.startsWith("/api/")) {
-    return <AuthImage src={fault.photoUrl} alt="" className={cn("object-cover", className)} />;
-  }
-  if (fault.photoUrl) {
-    return <img src={fault.photoUrl} alt="" loading="lazy" decoding="async" className={cn("object-cover", className)} />;
-  }
+/** The fault's icon on a tile tinted with the hall's colour (the fault list has no photos). */
+export function FaultPicture({ fault, className }: { fault: Pick<Fault, "name" | "icon">; className?: string }) {
   return (
     <span aria-hidden="true" className={cn("grid place-items-center bg-accent-soft text-accent", className)}>
       <Icon name={iconFor(fault.icon)} className="size-1/2" weight="duotone" />
@@ -19,7 +12,7 @@ export function FaultPicture({ fault, className }: { fault: Pick<Fault, "name" |
 
 const urgency: Record<string, string> = { EMERGENCY: "Emergency", HIGH: "Urgent", MEDIUM: "", LOW: "" };
 
-/** A pickable fault card: picture, name, and a small mark for urgent ones. Toggle button (aria-pressed). */
+/** A pickable fault card: icon, name, and a small mark for urgent ones. Toggle button (aria-pressed). */
 export function FaultTile({ fault, selected, onToggle, disabled }: { fault: Fault; selected: boolean; onToggle: () => void; disabled?: boolean }) {
   const mark = urgency[fault.defaultPriority];
   return (

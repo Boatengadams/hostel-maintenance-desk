@@ -96,8 +96,8 @@ export function OnboardingPage({ existing }: { existing?: Resident | null }) {
           <Card title="Privacy notice">
             <p className="text-sm text-ink-muted">
               We keep your name, phone, room and fault reports only to get faults fixed. Your hall manager and the artisan booked for a job can see
-              them. Photos you add are sent to an AI service to help sort the report, so please don't photograph people. Photos are deleted 12 months
-              after a ticket closes. (Data Protection Act, 2012, Act 843.)
+              them. The words you add to a report may be sent to an AI service to help sort it, so please don't include other people's names or
+              phone numbers. (Data Protection Act, 2012, Act 843.)
             </p>
             <Checkbox className="mt-3" label="I have read this and agree" checked={notice} onChange={(e) => setNotice(e.target.checked)} />
           </Card>

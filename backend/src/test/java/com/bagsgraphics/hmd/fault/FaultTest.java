@@ -1,9 +1,7 @@
 package com.bagsgraphics.hmd.fault;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -11,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,18 +17,13 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockMultipartFile;
 
 import com.bagsgraphics.hmd.IntegrationTest;
 
 class FaultTest extends IntegrationTest {
 
-    static final byte[] PNG = Base64.getDecoder().decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
-
     @Autowired FaultTypeRepository faults;
     @Autowired FaultService faultService;
-    @Autowired com.bagsgraphics.hmd.ticket.TicketService ticketService;
 
     private UUID fault(String name) {
         return jdbc.queryForObject("select id from fault_types where name = ?", UUID.class, name);
@@ -127,11 +119,9 @@ class FaultTest extends IntegrationTest {
         String neighbour = token(newResident(HALL_A, "B02").getEmail(), PASSWORD);
         String otherBlock = token(newResident(HALL_A, "C04").getEmail(), PASSWORD);
         UUID noWater = fault("No water in the taps");
-        String photo = JsonPath.read(mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "tap.png", "image/png", PNG))
-                .header("Authorization", bearer(reporter))).andReturn().getResponse().getContentAsString(), "$.id");
         String id = JsonPath.read(mvc.perform(post("/api/tickets").header("Authorization", bearer(reporter)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"faultTypeId\":\"%s\",\"spot\":\"Bathroom\",\"description\":\"since my exam\",\"photoFileIds\":[\"%s\"],\"preferredWindows\":[%s]}"
-                                .formatted(noWater, photo, window())))
+                        .content("{\"faultTypeId\":\"%s\",\"spot\":\"Bathroom\",\"description\":\"since my exam\",\"preferredWindows\":[%s]}"
+                                .formatted(noWater, window())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
         mvc.perform(get("/api/tickets/similar").param("faultTypeId", noWater.toString()).header("Authorization", bearer(neighbour)))
@@ -142,7 +132,7 @@ class FaultTest extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.meToo").value(1)).andExpect(jsonPath("$.mine").value(true));
         mvc.perform(post("/api/tickets/" + id + "/me-too").header("Authorization", bearer(neighbour)))
                 .andExpect(jsonPath("$.meToo").value(1)); // once per student
-        // The neighbour can follow the report, but sees nothing personal: no name, phone, room, words, times or photos.
+        // The neighbour can follow the report, but sees nothing personal: no name, phone, room, words or times.
         mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(neighbour))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.viewer").value("FOLLOWER"))
                 .andExpect(jsonPath("$.meToo").value(1))
@@ -152,10 +142,7 @@ class FaultTest extends IntegrationTest {
                 .andExpect(jsonPath("$.room.roomNo").doesNotExist())
                 .andExpect(jsonPath("$.room.block").value("B"))
                 .andExpect(jsonPath("$.preferredWindows.length()").value(0))
-                .andExpect(jsonPath("$.photoPositions.length()").value(0))
                 .andExpect(jsonPath("$.log[0].actor").value("Student"));
-        mvc.perform(get("/api/tickets/" + id + "/photos/1").header("Authorization", bearer(neighbour))).andExpect(status().isNotFound());
-        mvc.perform(get("/api/tickets/" + id + "/photos/1").header("Authorization", bearer(reporter))).andExpect(status().isOk());
         mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(reporter))).andExpect(jsonPath("$.viewer").value("REPORTER"));
         // It's in the neighbour's "My tickets", without the reporter's room or spot.
         mvc.perform(get("/api/tickets/mine").header("Authorization", bearer(neighbour)))
@@ -187,7 +174,7 @@ class FaultTest extends IntegrationTest {
     }
 
     @Test
-    void adminsEditFaultsAndTheirPhotos() throws Exception {
+    void adminsEditFaults() throws Exception {
         String a = adminToken();
         String name = "Test fault " + UUID.randomUUID().toString().substring(0, 6);
         String body = "{\"name\":\"%s\",\"categoryId\":\"%s\",\"defaultPriority\":\"LOW\",\"keywords\":[\" Squeaky \",\"squeaky\"],\"icon\":\"door\",\"sortOrder\":5,\"active\":true}";
@@ -197,15 +184,7 @@ class FaultTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(post("/api/admin/faults").header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
                 .content(body.formatted(name.toUpperCase(), categoryId("Carpentry")))).andExpect(status().isConflict());
-        mvc.perform(multipart("/api/admin/faults/" + id + "/photo").file(new MockMultipartFile("file", "door.png", "image/png", PNG))
-                        .header("Authorization", bearer(a)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.photoUrl").value(org.hamcrest.Matchers.startsWith("/api/faults/" + id + "/photo")));
         String student = token(newResident(HALL_A, "C06").getEmail(), PASSWORD);
-        mvc.perform(get("/api/faults/" + id + "/photo").header("Authorization", bearer(student))).andExpect(status().isOk());
-        // The photo survives the nightly clean-up of loose uploads.
-        jdbc.update("update files set created_at = now() - interval '3 days' where id = (select photo_file_id from fault_types where id = ?::uuid)", id);
-        ticketService.deleteUnattachedUploads();
-        mvc.perform(get("/api/faults/" + id + "/photo").header("Authorization", bearer(student))).andExpect(status().isOk());
         // Hidden faults leave the student list and can't be reported.
         mvc.perform(put("/api/admin/faults/" + id).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
                 .content(body.formatted(name, categoryId("Carpentry")).replace("\"active\":true", "\"active\":false"))).andExpect(status().isOk());
@@ -213,7 +192,6 @@ class FaultTest extends IntegrationTest {
         mvc.perform(post("/api/tickets").header("Authorization", bearer(student)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"faultTypeId\":\"%s\",\"spot\":\"Door\",\"preferredWindows\":[%s]}".formatted(id, window())))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("fault_inactive"));
-        mvc.perform(delete("/api/admin/faults/" + id + "/photo").header("Authorization", bearer(a))).andExpect(jsonPath("$.photoUrl").doesNotExist());
         // Students and managers can't edit the list.
         mvc.perform(post("/api/admin/faults").header("Authorization", bearer(student)).contentType(MediaType.APPLICATION_JSON)
                 .content(body.formatted("X", categoryId("Carpentry")))).andExpect(status().isForbidden());

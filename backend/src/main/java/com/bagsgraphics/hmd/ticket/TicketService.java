@@ -31,7 +31,6 @@ import com.bagsgraphics.hmd.common.PageResponse;
 import com.bagsgraphics.hmd.fault.FaultService;
 import com.bagsgraphics.hmd.fault.FaultType;
 import com.bagsgraphics.hmd.file.FileService;
-import com.bagsgraphics.hmd.file.FileService.FileContent;
 import com.bagsgraphics.hmd.people.PeopleService;
 import com.bagsgraphics.hmd.people.Resident;
 import com.bagsgraphics.hmd.ticket.TicketDtos.LogEntry;
@@ -59,7 +58,7 @@ public class TicketService {
     static final int MAX_REPORTS_PER_DAY = 10;
     static final Duration WINDOW = Duration.ofHours(2);
     static final Duration AUTO_CLOSE_AFTER = Duration.ofDays(5);
-    static final Duration PHOTO_RETENTION = Duration.ofDays(365);
+    static final Duration AI_EXCERPT_RETENTION = Duration.ofDays(365);
     static final Duration SIMILAR_WITHIN = Duration.ofDays(7);
 
     private final TicketRepository tickets;
@@ -94,7 +93,7 @@ public class TicketService {
     /** FR2 + R1: saved first; triage happens after commit and can never lose the report. */
     @Transactional
     public TicketDetail report(ReportRequest req) {
-        return reportMany(List.of(new ReportItem(req.faultTypeId(), req.description(), req.spot(), req.photoFileIds())),
+        return reportMany(List.of(new ReportItem(req.faultTypeId(), req.description(), req.spot())),
                 req.preferredWindows()).get(0);
     }
 
@@ -111,17 +110,6 @@ public class TicketService {
             throw ApiException.conflict("too_many_reports", "You can report at most " + MAX_REPORTS_PER_DAY + " faults a day.");
         }
         List<Window> windows = normaliseWindows(preferredWindows, now);
-        List<UUID> allPhotos = items.stream().flatMap(i -> i.photoFileIds() == null ? java.util.stream.Stream.empty() : i.photoFileIds().stream()).toList();
-        if (new HashSet<>(allPhotos).size() != allPhotos.size()) {
-            throw ApiException.badRequest("bad_photo", "The same photo was attached twice.");
-        }
-        allPhotos.forEach(id -> {
-            files.requireOwnedImage(id, me);
-            Boolean used = jdbc.queryForObject("select exists (select 1 from ticket_photos where file_id = ?)", Boolean.class, id);
-            if (Boolean.TRUE.equals(used)) {
-                throw ApiException.badRequest("bad_photo", "One of the photos is already attached to another report. Add it again.");
-            }
-        });
 
         List<TicketDetail> out = new ArrayList<>();
         for (ReportItem item : items) {
@@ -136,10 +124,6 @@ public class TicketService {
             }
             Ticket t = tickets.saveAndFlush(new Ticket(me, resident.getRoom(), fault == null ? null : fault.getId(), description,
                     item.spot(), toJson(windows)));
-            List<UUID> photoIds = item.photoFileIds() == null ? List.of() : item.photoFileIds();
-            for (int i = 0; i < photoIds.size(); i++) {
-                jdbc.update("insert into ticket_photos (ticket_id, file_id, position) values (?, ?, ?)", t.getId(), photoIds.get(i), i + 1);
-            }
             log.save(new TicketStatusLogEntry(t.getId(), null, TicketStatus.OPEN, me, null, now));
             events.publishEvent(new TicketReported(t.getId()));
             out.add(detail(t, me));
@@ -221,7 +205,7 @@ public class TicketService {
             TicketSummary s = full.apply(t);
             return t.getReporterId().equals(me) ? s : new TicketSummary(s.id(), s.number(), s.status(), s.priority(), s.category(),
                     s.triageConfirmed(), new RoomInfo(null, s.room().hostelId(), s.room().hostel(), s.room().block(), null), "",
-                    s.createdAt(), s.dueAt(), s.overdue(), 0, s.fault(), s.meToo());
+                    s.createdAt(), s.dueAt(), s.overdue(), s.fault(), s.meToo());
         });
     }
 
@@ -260,29 +244,6 @@ public class TicketService {
         throw ApiException.notFound("Ticket");
     }
 
-    @Transactional(readOnly = true)
-    public FileContent photo(UUID id, int position) {
-        requireViewable(id, CurrentUser.requireId());
-        List<UUID> fileIds = jdbc.queryForList("select file_id from ticket_photos where ticket_id = ? and position = ?", UUID.class, id, position);
-        if (fileIds.isEmpty()) {
-            throw ApiException.notFound("Photo");
-        }
-        return files.openAsSystem(fileIds.getFirst());
-    }
-
-    /** Photos of a ticket, as bytes, for the AI (triage module). No access check: system use only. */
-    @Transactional(readOnly = true)
-    public List<FileContent> photosForSystem(UUID id) {
-        return jdbc.queryForList("select file_id from ticket_photos where ticket_id = ? order by position", UUID.class, id)
-                .stream().map(files::openAsSystem).toList();
-    }
-
-    /** Number of photos on a ticket (for summaries and day sheets). */
-    @Transactional(readOnly = true)
-    public int photosCount(UUID id) {
-        Integer n = jdbc.queryForObject("select count(*) from ticket_photos where ticket_id = ?", Integer.class, id);
-        return n == null ? 0 : n;
-    }
 
     // ---------- manager ----------
     @Transactional(readOnly = true)
@@ -386,31 +347,21 @@ public class TicketService {
         return due.size();
     }
 
-    /** NFR8: photos are deleted 12 months after a ticket closes. Returns how many photos were deleted. */
-    public int deleteOldPhotos() {
-        List<UUID> fileIds = jdbc.queryForList("""
-                select p.file_id from ticket_photos p join tickets t on t.id = p.ticket_id
-                where t.status in ('CLOSED', 'CANCELLED') and t.closed_at < ?
-                """, UUID.class, java.sql.Timestamp.from(Instant.now().minus(PHOTO_RETENTION)));
-        fileIds.forEach(id -> files.deleteAsSystem(id, "ticket photo retention (12 months after close)"));
-        return fileIds.size();
-    }
-
-    /** Uploads never attached to a report are removed after a day (no unbounded disk use, Act 843). */
-    public int deleteUnattachedUploads() {
-        List<UUID> ids = jdbc.queryForList("""
-                select f.id from files f where f.created_at < ?
-                  and not exists (select 1 from ticket_photos p where p.file_id = f.id)
-                  and not exists (select 1 from fault_types ft where ft.photo_file_id = f.id)
-                """, UUID.class, java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(1))));
-        ids.forEach(id -> files.deleteAsSystem(id, "unattached upload older than 24 hours"));
+    /**
+     * Images were removed (BAGS, 19 Dec 2026): nothing can show a stored photo any more, so every stored file
+     * (photos on older reports, loose uploads) is deleted from the database and the disk. Returns how many.
+     */
+    public int deleteStoredPhotos() {
+        jdbc.update("delete from ticket_photos");
+        List<UUID> ids = jdbc.queryForList("select id from files", UUID.class);
+        ids.forEach(id -> files.deleteAsSystem(id, "images removed from the app"));
         return ids.size();
     }
 
     /** L5: the AI log keeps the student's text excerpt for 12 months only. */
     public int purgeOldAiExcerpts() {
         return jdbc.update("update ai_suggestions set input_excerpt = null where input_excerpt is not null and created_at < ?",
-                java.sql.Timestamp.from(Instant.now().minus(PHOTO_RETENTION)));
+                java.sql.Timestamp.from(Instant.now().minus(AI_EXCERPT_RETENTION)));
     }
 
     // ---------- helpers ----------
@@ -475,13 +426,6 @@ public class TicketService {
     private Function<Ticket, TicketSummary> summarizer(List<Ticket> page) {
         Map<UUID, String> categoryNames = campus.categories(true).stream()
                 .collect(Collectors.toMap(CampusService.CategoryDto::id, CampusService.CategoryDto::name));
-        Map<UUID, Integer> photoCounts = new java.util.HashMap<>();
-        if (!page.isEmpty()) {
-            String in = page.stream().map(x -> "?").collect(Collectors.joining(","));
-            jdbc.query("select ticket_id, count(*) from ticket_photos where ticket_id in (" + in + ") group by ticket_id",
-                    rs -> { photoCounts.put(rs.getObject(1, UUID.class), rs.getInt(2)); },
-                    page.stream().map(Ticket::getId).toArray());
-        }
         Map<UUID, Integer> meToo = new java.util.HashMap<>();
         if (!page.isEmpty()) {
             String in = page.stream().map(x -> "?").collect(Collectors.joining(","));
@@ -494,7 +438,7 @@ public class TicketService {
         return t -> new TicketSummary(t.getId(), t.label(), t.getStatus(), t.getPriority(),
                 t.getCategoryId() == null ? null : categoryNames.get(t.getCategoryId()), t.isTriageConfirmed(),
                 roomInfo(t.getRoom()), t.getSpot(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(now),
-                photoCounts.getOrDefault(t.getId(), 0), t.getFaultTypeId() == null ? null : faultNames.get(t.getFaultTypeId()),
+                t.getFaultTypeId() == null ? null : faultNames.get(t.getFaultTypeId()),
                 meToo.getOrDefault(t.getId(), 0));
     }
 
@@ -519,16 +463,15 @@ public class TicketService {
                 .stream().collect(Collectors.toMap(User::getId, User::getFullName));
         List<LogEntry> history = entries.stream().map(e -> new LogEntry(e.getFromStatus(), e.getToStatus(),
                 e.getActorId() == null ? "System" : names.getOrDefault(e.getActorId(), "Unknown"), e.getNote(), e.getAt())).toList();
-        List<Integer> positions = jdbc.queryForList("select position from ticket_photos where ticket_id = ? order by position", Integer.class, t.getId());
         return new TicketDetail(t.getId(), t.label(), t.getStatus(), t.getDescription(), t.getSpot(), roomInfo(t.getRoom()),
                 reporter == null ? null : reporter.getFullName(), phone, windowsOf(t), t.getCategoryId(), category, t.getPriority(),
                 t.isTriageConfirmed(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(Instant.now()), t.getFixedAt(), t.getClosedAt(),
-                t.getRating() == null ? null : t.getRating().intValue(), t.getRatingComment(), positions, history,
+                t.getRating() == null ? null : t.getRating().intValue(), t.getRatingComment(), history,
                 isReporter, manages, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo, role);
     }
 
     /**
-     * A "me too" student following the report: progress only. No reporter name or phone, no preferred times, no photos,
+     * A "me too" student following the report: progress only. No reporter name or phone, no preferred times,
      * no room number or spot, and the reporter appears as "Student" in the history.
      */
     private TicketDetail followerDetail(Ticket t) {
@@ -546,6 +489,6 @@ public class TicketService {
                 "", new RoomInfo(null, t.getRoom().getHostel().getId(), t.getRoom().getHostel().getName(), t.getRoom().getBlock(), null),
                 null, null, List.of(), t.getCategoryId(), category, t.getPriority(),
                 t.isTriageConfirmed(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(Instant.now()), t.getFixedAt(), t.getClosedAt(),
-                null, null, List.of(), history, false, false, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo, Viewer.FOLLOWER);
+                null, null, history, false, false, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo, Viewer.FOLLOWER);
     }
 }

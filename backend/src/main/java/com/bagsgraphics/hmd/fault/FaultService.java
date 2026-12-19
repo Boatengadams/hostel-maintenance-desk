@@ -28,7 +28,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.bagsgraphics.hmd.ai.AiService;
 import com.bagsgraphics.hmd.ai.AiService.CompletionRequest;
@@ -38,12 +37,10 @@ import com.bagsgraphics.hmd.campus.CampusService.CategoryDto;
 import com.bagsgraphics.hmd.campus.Priority;
 import com.bagsgraphics.hmd.common.ApiException;
 import com.bagsgraphics.hmd.common.CurrentUser;
-import com.bagsgraphics.hmd.file.FileService;
-import com.bagsgraphics.hmd.file.FileService.FileContent;
 
 /**
  * The fault catalogue: what students pick from when they report. Admins edit it (name, trade, usual urgency, search
- * words, icon, photo). Search matches names and everyday words first; only when nothing matches does the AI suggest
+ * words, icon). Search matches names and everyday words first; only when nothing matches does the AI suggest
  * the closest faults (it can only answer with names from the list).
  */
 @Service
@@ -54,18 +51,16 @@ public class FaultService {
 
     private final FaultTypeRepository faults;
     private final CampusService campus;
-    private final FileService files;
     private final AiService ai;
     private final AuditService audit;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final Map<UUID, Deque<Instant>> aiSearches = new ConcurrentHashMap<>();
 
-    public FaultService(FaultTypeRepository faults, CampusService campus, FileService files, AiService ai, AuditService audit,
+    public FaultService(FaultTypeRepository faults, CampusService campus, AiService ai, AuditService audit,
                         JdbcTemplate jdbc, ObjectMapper json) {
         this.faults = faults;
         this.campus = campus;
-        this.files = files;
         this.ai = ai;
         this.audit = audit;
         this.jdbc = jdbc;
@@ -73,12 +68,12 @@ public class FaultService {
     }
 
     public record FaultDto(UUID id, String name, UUID categoryId, String category, Priority defaultPriority, List<String> keywords,
-                           String icon, String photoUrl, String photoCredit, int sortOrder, boolean active, int recentInHall) {}
+                           String icon, int sortOrder, boolean active, int recentInHall) {}
 
     public record FaultRequest(@NotBlank @Size(max = 80) String name, @NotNull UUID categoryId, @NotNull Priority defaultPriority,
                                @Size(max = 40) List<@Size(max = 40) String> keywords,
                                @Pattern(regexp = "[A-Za-z]{1,30}", message = "use an icon name") String icon,
-                               @Size(max = 300) String photoCredit, @Min(0) @Max(100000) int sortOrder, boolean active) {}
+                               @Min(0) @Max(100000) int sortOrder, boolean active) {}
 
     public record SuggestRequest(@NotBlank @Size(max = 200) String text) {}
 
@@ -207,13 +202,6 @@ public class FaultService {
         }
     }
 
-    public FileContent photo(UUID id) {
-        FaultType f = faults.findById(id).orElseThrow(() -> ApiException.notFound("Photo"));
-        if (f.getPhotoFileId() == null) {
-            throw ApiException.notFound("Photo");
-        }
-        return files.openAsSystem(f.getPhotoFileId());
-    }
 
     // ---------- admin ----------
     @Transactional
@@ -241,38 +229,9 @@ public class FaultService {
         return dto(f, tradeNames(), 0);
     }
 
-    /** Replaces the fault's photo with an uploaded one (checked like every upload: real image, size limit). */
-    @Transactional
-    public FaultDto setPhoto(UUID id, MultipartFile file) {
-        FaultType f = faults.findById(id).orElseThrow(() -> ApiException.notFound("Fault"));
-        var uploaded = files.upload(CurrentUser.requireId(), file);
-        if (!uploaded.contentType().startsWith("image/")) {
-            files.deleteAsSystem(uploaded.id(), "fault photo was not an image");
-            throw ApiException.badRequest("file_type_not_allowed", "Upload a photo (JPEG, PNG or WebP).");
-        }
-        UUID old = f.getPhotoFileId();
-        f.usePhoto(uploaded.id());
-        if (old != null) {
-            files.deleteAsSystem(old, "fault photo replaced");
-        }
-        audit.record("FAULT_PHOTO_SET", "fault", id.toString(), f.getName());
-        return dto(f, tradeNames(), 0);
-    }
-
-    @Transactional
-    public FaultDto removePhoto(UUID id) {
-        FaultType f = faults.findById(id).orElseThrow(() -> ApiException.notFound("Fault"));
-        UUID old = f.getPhotoFileId();
-        f.usePhoto(null);
-        if (old != null) {
-            files.deleteAsSystem(old, "fault photo removed");
-        }
-        return dto(f, tradeNames(), 0);
-    }
-
     private void apply(FaultType f, FaultRequest req) {
         f.update(req.name(), req.categoryId(), req.defaultPriority(), req.keywords() == null ? List.of() : req.keywords(),
-                req.icon(), req.photoCredit(), req.sortOrder(), req.active());
+                req.icon(), req.sortOrder(), req.active());
     }
 
     private void requireActiveTrade(UUID categoryId) {
@@ -290,8 +249,7 @@ public class FaultService {
     }
 
     private static FaultDto dto(FaultType f, Map<UUID, String> trades, int recent) {
-        String url = f.getPhotoFileId() != null ? "/api/faults/" + f.getId() + "/photo?v=" + f.getPhotoFileId() : f.getPhotoPath();
         return new FaultDto(f.getId(), f.getName(), f.getCategoryId(), trades.get(f.getCategoryId()), f.getDefaultPriority(),
-                f.keywordList(), f.getIcon(), url, f.getPhotoCredit(), f.getSortOrder(), f.isActive(), recent);
+                f.keywordList(), f.getIcon(), f.getSortOrder(), f.isActive(), recent);
     }
 }

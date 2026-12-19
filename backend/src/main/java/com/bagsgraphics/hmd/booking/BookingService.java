@@ -89,7 +89,7 @@ public class BookingService {
 
     public record Job(UUID bookingId, UUID ticketId, String number, TicketStatus status, Instant visitStart, Instant visitEnd,
                       String hostel, String block, String roomNo, String spot, String description, String category,
-                      Priority priority, String tools, String studentName, String studentPhone, int photoCount) {}
+                      Priority priority, String tools, String studentName, String studentPhone) {}
 
     // ---------- manager ----------
     /** Skilled, active artisans, fewest bookings in the next 7 days first, with their free 2-hour windows on that day. */
@@ -264,10 +264,9 @@ public class BookingService {
         var room = t.getRoom();
         String phone = people.resident(t.getReporterId()).map(Resident::getPhone).orElse(null);
         String category = t.getCategoryId() == null ? null : campus.category(t.getCategoryId()).getName();
-        int photos = tickets.photosCount(t.getId());
         return new Job(b.getId(), t.getId(), t.label(), t.getStatus(), b.getVisitStart(), b.getVisitEnd(),
                 room.getHostel().getName(), room.getBlock(), room.getRoomNo(), t.getSpot(), t.getDescription(), category,
-                t.getPriority(), triage.toolsFor(t.getId()).orElse(null), name(t.getReporterId()), phone, photos);
+                t.getPriority(), triage.toolsFor(t.getId()).orElse(null), name(t.getReporterId()), phone);
     }
 
     private static String when(Booking b) {

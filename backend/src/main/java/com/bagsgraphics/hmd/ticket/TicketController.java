@@ -5,11 +5,7 @@ import java.util.UUID;
 
 import jakarta.validation.Valid;
 
-import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,7 +16,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.bagsgraphics.hmd.common.PageResponse;
-import com.bagsgraphics.hmd.file.FileService.FileContent;
 import com.bagsgraphics.hmd.ticket.TicketDtos.BatchReportRequest;
 import com.bagsgraphics.hmd.ticket.TicketDtos.CommentRequest;
 import com.bagsgraphics.hmd.ticket.TicketDtos.ConfirmRequest;
@@ -83,16 +78,6 @@ public class TicketController {
         return tickets.get(id);
     }
 
-    @GetMapping("/api/tickets/{id}/photos/{position}")
-    public ResponseEntity<InputStreamResource> photo(@PathVariable UUID id, @PathVariable int position) {
-        FileContent fc = tickets.photo(id, position);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(fc.meta().getContentType()))
-                .contentLength(fc.meta().getSizeBytes())
-                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=300")
-                .header("Content-Security-Policy", "default-src 'none'; img-src 'self'; sandbox")
-                .body(new InputStreamResource(fc.stream()));
-    }
 
     @PostMapping("/api/tickets/{id}/confirm")
     @PreAuthorize("hasAuthority('tickets:report')")

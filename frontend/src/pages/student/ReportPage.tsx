@@ -6,7 +6,6 @@ import { hourOn, todayISO, ZONE, type Fault, type SimilarTicket, type TicketDeta
 import { haptic } from "../../lib/haptics";
 import { FaultPicker } from "../../features/report/FaultPicker";
 import { FaultPicture } from "../../features/report/FaultTile";
-import { PhotoPicker, type Photo } from "../../features/report/PhotoPicker";
 import { SimilarWarning } from "../../features/report/SimilarWarning";
 import { Button, Field, Icon, Input, PageHeader, SkeletonRows, SuccessDialog, Textarea, cn } from "../../ui";
 import { useResident } from "./useResident";
@@ -14,7 +13,7 @@ import { useResident } from "./useResident";
 const HOURS = [8, 10, 12, 14, 16];
 const MAX_TIMES = 5;
 const MAX_FAULTS = 5;
-const STEPS = ["Faults", "Details", "Photos", "When you're in"] as const;
+const STEPS = ["Faults", "Details", "When you're in"] as const;
 const ELSE = "something-else";
 
 interface Item {
@@ -22,12 +21,11 @@ interface Item {
   fault: Fault | null; // null = "Something else"
   spot: string;
   details: string;
-  photos: Photo[];
 }
 
 /**
  * FR2, step by step (BAGS, 19 Dec 2026): pick one or more faults from the catalogue (or "Something else"),
- * add where and any details, optional photos, then when you're in. Each fault becomes its own ticket.
+ * add where and any details, then when you're in. Each fault becomes its own ticket.
  */
 export function ReportPage() {
   const navigate = useNavigate();
@@ -63,11 +61,11 @@ export function ReportPage() {
 
   const toggleFault = (f: Fault) => {
     haptic("tick");
-    setItems((xs) => (xs.some((x) => x.key === f.id) ? xs.filter((x) => x.key !== f.id) : [...xs, { key: f.id, fault: f, spot: "", details: "", photos: [] }]));
+    setItems((xs) => (xs.some((x) => x.key === f.id) ? xs.filter((x) => x.key !== f.id) : [...xs, { key: f.id, fault: f, spot: "", details: "" }]));
   };
   const toggleElse = () => {
     haptic("tick");
-    setItems((xs) => (xs.some((x) => x.key === ELSE) ? xs.filter((x) => x.key !== ELSE) : [...xs, { key: ELSE, fault: null, spot: "", details: "", photos: [] }]));
+    setItems((xs) => (xs.some((x) => x.key === ELSE) ? xs.filter((x) => x.key !== ELSE) : [...xs, { key: ELSE, fault: null, spot: "", details: "" }]));
   };
   const update = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const toggleTime = (iso: string) => {
@@ -84,7 +82,6 @@ export function ReportPage() {
   const stepValid = [
     items.length > 0,
     items.every((x) => !problems(x).spot && !problems(x).details),
-    true,
     times.length > 0,
   ];
 
@@ -92,7 +89,7 @@ export function ReportPage() {
     setTouched(true);
     setError(null);
     if (!stepValid[step]) {
-      setError(["Pick at least one fault.", "Fill in the highlighted fields.", "", "Pick at least one time when you are in the room."][step] ?? null);
+      setError(["Pick at least one fault.", "Fill in the highlighted fields.", "Pick at least one time when you are in the room."][step] ?? null);
       return;
     }
     setTouched(false);
@@ -110,7 +107,7 @@ export function ReportPage() {
       const created = await api<TicketDetail[]>("/api/tickets/batch", {
         method: "POST",
         body: {
-          items: items.map((x) => ({ faultTypeId: x.fault?.id ?? null, spot: x.spot.trim(), description: x.details.trim(), photoFileIds: x.photos.map((p) => p.id) })),
+          items: items.map((x) => ({ faultTypeId: x.fault?.id ?? null, spot: x.spot.trim(), description: x.details.trim() })),
           preferredWindows: times.map((start) => ({ start })),
         },
       });
@@ -141,7 +138,7 @@ export function ReportPage() {
       <PageHeader title="Report a fault" description="Pick what's wrong. The hall manager sees it straight away." />
 
       {/* progress */}
-      <ol aria-label="Steps" className="mb-6 grid grid-cols-4 gap-2">
+      <ol aria-label="Steps" className="mb-6 grid grid-cols-3 gap-2">
         {STEPS.map((s, i) => (
           <li key={s} aria-current={i === step ? "step" : undefined} className="flex flex-col gap-1.5">
             <span className={cn("h-1.5 rounded-full transition-colors duration-500", i <= step ? "bg-accent" : "bg-line")} />
@@ -229,21 +226,8 @@ export function ReportPage() {
           </div>
         )}
 
-        {step === 2 && (
-          <div className="flex max-w-xl flex-col gap-4">
-            <h2 className="text-lg font-semibold">Add photos <span className="text-sm font-normal text-ink-muted">(optional)</span></h2>
-            <p className="-mt-2 text-sm text-ink-muted">A real photo helps the artisan bring the right parts. Up to 3 for each fault.</p>
-            {items.map((x) => (
-              <section key={x.key} className="surface-card flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-                <p className="font-semibold">{x.fault?.name ?? "Something else"}</p>
-                <PhotoPicker label={x.fault?.name ?? "Something else"} photos={x.photos} onChange={(photos) => update(x.key, { photos })} onError={setError} />
-              </section>
-            ))}
-            <p className="text-xs text-ink-subtle">Photos help sort your report and are sent to an AI service. Please don't photograph people.</p>
-          </div>
-        )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="flex max-w-xl flex-col gap-3">
             <h2 className="text-lg font-semibold">When are you in the room?</h2>
             <p className="-mt-1 text-sm text-ink-muted">Pick up to {MAX_TIMES} two-hour slots. The same times are used for every fault.</p>

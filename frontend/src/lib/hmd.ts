@@ -28,7 +28,6 @@ export interface TicketSummary {
   createdAt: string;
   dueAt: string | null;
   overdue: boolean;
-  photoCount: number;
   /** The catalogue fault picked, or null for "Something else". */
   fault: string | null;
   /** Students in the same block who said "me too". */
@@ -64,7 +63,6 @@ export interface TicketDetail {
   closedAt: string | null;
   rating: number | null;
   ratingComment: string | null;
-  photoPositions: number[];
   log: LogEntry[];
   isReporter: boolean;
   canManage: boolean;
@@ -84,8 +82,6 @@ export interface Fault {
   defaultPriority: Priority;
   keywords: string[];
   icon: string;
-  photoUrl: string | null;
-  photoCredit: string | null;
   sortOrder: number;
   active: boolean;
   /** Reports of this fault in the student's hall in the last 60 days. */

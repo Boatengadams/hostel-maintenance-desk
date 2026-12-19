@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Background jobs: auto-close (FR17) hourly, photo retention (NFR8) daily. */
+/** Background jobs: auto-close (FR17) hourly; nightly clean-up. */
 @Component
 public class TicketJobs {
 
@@ -24,11 +24,9 @@ public class TicketJobs {
     }
 
     @Scheduled(cron = "0 30 2 * * *")
-    public void photoRetention() {
-        int n = tickets.deleteOldPhotos();
-        if (n > 0) log.info("Deleted {} ticket photos past retention", n);
-        int u = tickets.deleteUnattachedUploads();
-        if (u > 0) log.info("Deleted {} unattached uploads", u);
+    public void nightlyCleanUp() {
+        int n = tickets.deleteStoredPhotos();
+        if (n > 0) log.info("Deleted {} stored photos (images were removed from the app)", n);
         int a = tickets.purgeOldAiExcerpts();
         if (a > 0) log.info("Cleared {} old AI input excerpts", a);
     }

@@ -29,14 +29,12 @@ public final class TicketDtos {
             UUID faultTypeId,
             @Size(max = 1000, message = "must be at most 1000 characters") String description,
             @NotBlank @Size(max = 120) String spot,
-            @Size(max = 3, message = "attach at most 3 photos") List<@NotNull UUID> photoFileIds,
             @NotNull @Size(min = 1, max = 5, message = "choose 1 to 5 times") List<@Valid Window> preferredWindows) {}
 
     public record ReportItem(
             UUID faultTypeId,
             @Size(max = 1000, message = "must be at most 1000 characters") String description,
-            @NotBlank @Size(max = 120) String spot,
-            @Size(max = 3, message = "attach at most 3 photos") List<@NotNull UUID> photoFileIds) {}
+            @NotBlank @Size(max = 120) String spot) {}
 
     /** Several faults in one go; each becomes its own ticket (own artisan, own booking). */
     public record BatchReportRequest(
@@ -56,19 +54,19 @@ public final class TicketDtos {
 
     public record TicketSummary(UUID id, String number, TicketStatus status, Priority priority, String category,
                                 boolean triageConfirmed, RoomInfo room, String spot, Instant createdAt, Instant dueAt,
-                                boolean overdue, int photoCount, String fault, int meToo) {}
+                                boolean overdue, String fault, int meToo) {}
 
     public record TicketDetail(UUID id, String number, TicketStatus status, String description, String spot, RoomInfo room,
                                String reporterName, String reporterPhone, List<Window> preferredWindows,
                                UUID categoryId, String category, Priority priority, boolean triageConfirmed,
                                Instant createdAt, Instant dueAt, boolean overdue, Instant fixedAt, Instant closedAt,
-                               Integer rating, String ratingComment, List<Integer> photoPositions, List<LogEntry> log,
+                               Integer rating, String ratingComment, List<LogEntry> log,
                                boolean isReporter, boolean canManage, UUID faultTypeId, String fault, int meToo,
                                Viewer viewer) {}
 
     /**
      * Who is looking, decided on the server. FOLLOWER = a student who tapped "Me too": they see progress, not the
-     * reporter's details, photos or times. Use this (not isReporter/canManage) to decide what else to reveal.
+     * reporter's details or times. Use this (not isReporter/canManage) to decide what else to reveal.
      */
     public enum Viewer { REPORTER, MANAGER, ARTISAN, FOLLOWER;
         public boolean staff() { return this == MANAGER || this == ARTISAN; }

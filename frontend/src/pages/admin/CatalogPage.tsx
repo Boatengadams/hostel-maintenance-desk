@@ -221,7 +221,7 @@ function Rooms({ hostelId }: { hostelId: string }) {
   );
 }
 
-/** The fault catalogue students pick from: name, trade, usual urgency, search words, icon and photo. */
+/** The fault catalogue students pick from: name, trade, usual urgency, search words and icon. */
 function Faults() {
   const faults = useQuery({ queryKey: ["admin", "faults"], queryFn: () => api<Fault[]>("/api/admin/faults") });
   const [editing, setEditing] = useState<Fault | "new" | null>(null);
@@ -230,7 +230,7 @@ function Faults() {
   return (
     <Card title="Faults students pick from" actions={<Button size="sm" onClick={() => setEditing("new")}>Add fault</Button>}>
       <p className="mb-3 text-sm text-ink-muted">
-        Picking a fault sets the trade and usual urgency. The student's details and photos can only raise the urgency. Search words are the everyday
+        Picking a fault sets the trade and usual urgency. The student's details can only raise the urgency. Search words are the everyday
         words students type (e.g. “no current”).
       </p>
       <Input aria-label="Search faults" placeholder="Search faults" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-3" />
@@ -252,7 +252,6 @@ function Faults() {
                   <span className="block truncate text-sm font-semibold">{f.name}</span>
                   <span className="block text-xs text-ink-muted">
                     {f.category} · {priorityLabel[f.defaultPriority]}
-                    {f.photoUrl ? "" : " · no photo yet"}
                   </span>
                 </span>
                 {!f.active && <Badge>Hidden</Badge>}
@@ -277,7 +276,6 @@ function FaultDialog({ fault, onClose }: { fault: Fault | null; onClose: () => v
   const [priority, setPriority] = useState<Priority>(fault?.defaultPriority ?? "MEDIUM");
   const [keywords, setKeywords] = useState(fault?.keywords.join(", ") ?? "");
   const [icon, setIcon] = useState(fault?.icon ?? "tool");
-  const [credit, setCredit] = useState(fault?.photoCredit ?? "");
   const [order, setOrder] = useState(fault?.sortOrder ?? 500);
   const [active, setActive] = useState(fault?.active ?? true);
   const [current, setCurrent] = useState(fault);
@@ -293,7 +291,6 @@ function FaultDialog({ fault, onClose }: { fault: Fault | null; onClose: () => v
         defaultPriority: priority,
         keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean),
         icon,
-        photoCredit: credit,
         sortOrder: order,
         active,
       };
@@ -301,20 +298,6 @@ function FaultDialog({ fault, onClose }: { fault: Fault | null; onClose: () => v
     },
     onSuccess: (f) => {
       toast.success("Fault saved.");
-      setCurrent(f);
-      refresh();
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const photo = useMutation({
-    mutationFn: (file: File | null) => {
-      if (!current) throw new Error("Save the fault first.");
-      if (!file) return api<Fault>(`/api/admin/faults/${current.id}/photo`, { method: "DELETE" });
-      const fd = new FormData();
-      fd.append("file", file);
-      return api<Fault>(`/api/admin/faults/${current.id}/photo`, { method: "POST", body: fd });
-    },
-    onSuccess: (f) => {
       setCurrent(f);
       refresh();
     },
@@ -369,34 +352,15 @@ function FaultDialog({ fault, onClose }: { fault: Fault | null; onClose: () => v
           {(a) => <Textarea {...a} rows={2} value={keywords} onChange={(e) => setKeywords(e.target.value)} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Icon (shown when there's no photo)" hint="e.g. toilet, plug, door, fan">
+          <Field label="Icon" hint="e.g. toilet, plug, door, fan">
             {(a) => <Input {...a} value={icon} maxLength={30} onChange={(e) => setIcon(e.target.value)} />}
           </Field>
           <Field label="Order in the list">{(a) => <Input {...a} type="number" value={order} onChange={(e) => setOrder(Number(e.target.value))} />}</Field>
         </div>
         <Checkbox label="Show to students" checked={active} onChange={(e) => setActive(e.target.checked)} />
-        <div className="flex items-start gap-4 border-t border-line pt-4">
-          <FaultPicture fault={{ name, icon, photoUrl: current?.photoUrl ?? null }} className="size-24 shrink-0 rounded-xl" />
-          <div className="flex flex-1 flex-col gap-2">
-            {current ? (
-              <>
-                <label className="press w-fit cursor-pointer rounded-full border border-line-strong px-4 py-2 text-sm font-semibold">
-                  {photo.isPending ? "Uploading…" : current.photoUrl ? "Replace photo" : "Upload photo"}
-                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => photo.mutate(e.target.files?.[0] ?? null)} />
-                </label>
-                {current.photoUrl?.startsWith("/api/") && (
-                  <Button variant="ghost" size="sm" className="w-fit" onClick={() => photo.mutate(null)}>
-                    Remove uploaded photo
-                  </Button>
-                )}
-              </>
-            ) : (
-              <p className="text-sm text-ink-muted">Save the fault first, then add its photo.</p>
-            )}
-            <Field label="Photo credit and licence" hint="Use your own photos or free-licence ones, e.g. Photo: Ama K., own work">
-              {(a) => <Input {...a} value={credit} maxLength={300} onChange={(e) => setCredit(e.target.value)} />}
-            </Field>
-          </div>
+        <div className="flex items-center gap-3 border-t border-line pt-4">
+          <FaultPicture fault={{ name, icon }} className="size-14 shrink-0 rounded-xl" />
+          <p className="text-sm text-ink-muted">How the fault appears to students.</p>
         </div>
       </div>
     </Dialog>
