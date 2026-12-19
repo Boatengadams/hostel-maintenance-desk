@@ -11,4 +11,5 @@ export { Stepper } from "./Stepper";
 export { StarRating } from "./StarRating";
 export { SuccessDialog } from "./SuccessDialog";
 export { Icon, type IconName } from "./Icon";
+export { HmMark } from "./Logo";
 export { useSlidingIndicator } from "./useSlidingIndicator";

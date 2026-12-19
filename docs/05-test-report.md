@@ -99,6 +99,7 @@ Mechanical checks (done):
   - Status colours stay separate from coral, and Emergency always shows its word.
 - The earlier green-theme fixes (commit `86e9bba`) are superseded by the above.
 - **Checked by eye** at 360 px (light and dark) and 1280 px: sign-in, queue, insights. Fixed on the way: "Queue" and "Insights" were both highlighted on Insights (the Queue link now matches only its own page).
+- **Cloud blue + new sign-in (19 Dec 2026):** contrast rechecked on the cloud-blue backgrounds before use. First try failed for coral text (4.2:1), green text (4.4:1) and form borders on tracks (2.9:1); page blue lightened and coral/green deepened, all pairs now 4.7:1 or better for text and 3.4:1 or better for borders. Keyboard: the sign-in form now comes first in the page order, so the first Tab lands on Email (e2e). The pointer light was replaced with a lift, as BAGS asked.
 - **Live liquid glass (19 Dec 2026, BAGS):** pointer light and rim light on glass and coral buttons, a few px of magnetic pull, squash-and-spring press, tilt on the sign-in card, sliding liquid indicators (segmented tabs, sidebar, phone tab bar) and a staggered page entry. Checked in the browser by reading live values: the light follows the pointer; the button leans 4 px toward it; the pill stretches to 1.75× mid-way and settles on the new item; the tab-bar lens lands on the current tab. The slides animate `transform` only (compositor), so a busy main thread doesn't stall them. Found and fixed on the way: press scale never animated (Tailwind's `scale` wasn't in the transition list); a ResizeObserver cancelled every slide; the e2e star tap was changed from a forced click on the hidden radio to a normal tap on the visible star.
 - **Reduced motion / transparency / more contrast:** each has a fallback (fades only; solid surfaces; solid borders).
 - **Design:** follows the chosen direction (BAGS's own white + green reference) with real content from the brief; no invented facts.
@@ -123,6 +124,14 @@ The fixes are in commit `9c0c9e3`:
 | /login | 1,656 ms | 1,520 ms | 0 |
 | /signup | 1,592 ms | 1,544 ms | 0 |
 | /forgot-password | 1,612 ms | 1,616 ms | 0 |
+
+**After the new sign-in scene (19 Dec 2026):** first measurement failed: LCP 3.3–3.9 s, because the headline and form faded in from invisible and the scene used blur filters. Fixed (main content now rises in without fading; gradients instead of blur filters). Same throttling, median of 3:
+
+| Page | LCP light | LCP dark | CLS |
+|---|---|---|---|
+| /login | 1,912 ms | 1,836 ms | 0.010 |
+| /signup | 1,904 ms | 1,728 ms | 0.016 |
+| /forgot-password | 2,148 ms | 1,980 ms | 0.014 |
 
 Input-to-paint was 24–26 ms (target < 200 ms).
 

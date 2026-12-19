@@ -4,15 +4,15 @@ import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
 import { useLiveUpdates } from "../lib/live";
 import { useRef, useState } from "react";
-import { Dialog, Icon, cn, useSlidingIndicator } from "../ui";
+import { Dialog, HmMark, Icon, cn, useSlidingIndicator } from "../ui";
 import { appName, nav } from "./nav";
 import { Wave } from "./Wave";
 
 function Wordmark() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-      <span aria-hidden="true" className="liquid magnetic relative grid size-9 place-items-center rounded-xl bg-accent text-on-accent">
-        <Icon name="tool" className="size-[18px]" weight="bold" />
+      <span aria-hidden="true" className="lift magnetic relative block">
+        <HmMark className="size-9 drop-shadow-[0_6px_10px_rgb(181_44_69/0.35)]" />
       </span>
       <span className="leading-tight text-on-brand">
         Hostel <span className="text-accent-bright">Maintenance</span> Desk
@@ -131,7 +131,7 @@ export function AppShell() {
                 {({ isActive }) => (
                   <>
                     {t.to === "/report" ? (
-                      <span className="liquid magnetic relative -mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-canvas">
+                      <span className="liquid lift magnetic relative -mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-canvas">
                         <Icon name="plus" className="size-6" weight="bold" />
                       </span>
                     ) : (

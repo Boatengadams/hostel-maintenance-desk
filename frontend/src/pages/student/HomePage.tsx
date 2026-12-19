@@ -39,7 +39,7 @@ export function HomePage() {
         </h1>
       </div>
 
-      <Link to="/report" className="flex items-center justify-between gap-4 rounded-card bg-accent p-5 text-on-accent shadow-pop">
+      <Link to="/report" className="liquid lift press relative flex items-center justify-between gap-4 rounded-card bg-accent p-5 text-on-accent shadow-pop">
         <span>
           <span className="block text-lg font-bold">Something broken?</span>
           <span className="text-sm text-on-accent/85">Report it in under two minutes.</span>

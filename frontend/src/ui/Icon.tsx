@@ -7,6 +7,8 @@ import {
   ClockIcon,
   DotsThreeOutlineIcon,
   GearSixIcon,
+  KeyIcon,
+  UserPlusIcon,
   HouseIcon,
   ListBulletsIcon,
   MapPinIcon,
@@ -43,6 +45,8 @@ const icons = {
   check: CheckIcon,
   more: DotsThreeOutlineIcon,
   whatsapp: WhatsappLogoIcon,
+  key: KeyIcon,
+  userPlus: UserPlusIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof icons;
