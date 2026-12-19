@@ -4,17 +4,18 @@ import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
 import { useLiveUpdates } from "../lib/live";
 import { useState } from "react";
-import { Button, Dialog, Icon, cn } from "../ui";
+import { Dialog, Icon, cn } from "../ui";
 import { appName, nav } from "./nav";
+import { Wave } from "./Wave";
 
 function Wordmark() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-      <span aria-hidden="true" className="grid size-8 place-items-center rounded-xl bg-accent text-on-accent">
-        <Icon name="tool" className="size-4" />
+      <span aria-hidden="true" className="liquid grid size-9 place-items-center rounded-xl bg-accent text-on-accent">
+        <Icon name="tool" className="size-[18px]" weight="bold" />
       </span>
-      <span className="leading-tight">
-        Hostel <span className="text-accent">Maintenance</span> Desk
+      <span className="leading-tight text-on-brand">
+        Hostel <span className="text-accent-bright">Maintenance</span> Desk
       </span>
     </Link>
   );
@@ -46,12 +47,12 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[16rem_1fr] lg:bg-brand">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface lg:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col bg-brand text-on-brand lg:flex">
         <div className="flex h-16 items-center px-5">
           <Wordmark />
         </div>
@@ -63,61 +64,76 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium",
-                  isActive ? "bg-accent-soft text-accent" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
+                  "flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
+                  isActive ? "liquid bg-accent text-on-accent" : "text-on-brand-muted hover:bg-white/8 hover:text-on-brand",
                 )
               }
             >
-              <Icon name={item.icon} />
-              <span className="flex-1">{item.label}</span>
-              {item.to === "/notifications" && count > 0 && (
-                <span className="rounded-full bg-accent px-1.5 text-xs font-semibold text-on-accent">{count}</span>
+              {({ isActive }) => (
+                <>
+                  <Icon name={item.icon} weight={isActive ? "fill" : "regular"} />
+                  <span className="flex-1">{item.label}</span>
+                  {item.to === "/notifications" && count > 0 && (
+                    <span className={cn("rounded-full px-1.5 text-xs font-semibold", isActive ? "bg-on-accent text-accent" : "bg-accent text-on-accent")}>{count}</span>
+                  )}
+                </>
               )}
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-line p-3">
-          <p className="truncate px-3 text-sm font-medium">{user?.fullName}</p>
-          <p className="truncate px-3 text-xs text-ink-subtle">{user?.email}</p>
-          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={signOut}>
+        <div className="m-3 rounded-[1.25rem] bg-brand-2 p-3">
+          <p className="truncate px-1 text-sm font-semibold">{user?.fullName}</p>
+          <p className="truncate px-1 text-xs text-on-brand-muted">{user?.email}</p>
+          <button
+            type="button"
+            onClick={signOut}
+            className="mt-2 flex h-9 w-full items-center gap-2 rounded-full px-2 text-sm font-semibold text-on-brand-muted transition-[color,background-color,transform] duration-100 hover:bg-white/8 hover:text-on-brand active:scale-[0.97]"
+          >
             <Icon name="logout" className="size-4" /> Sign out
-          </Button>
+          </button>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col pb-28 lg:pb-0">
-        <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between border-x-0 border-t-0 px-4 lg:hidden">
-          <Wordmark />
+      <div className="flex min-w-0 flex-col bg-canvas pb-28 lg:my-2 lg:mr-2 lg:min-h-[calc(100dvh-1rem)] lg:rounded-[var(--radius-sweep)] lg:pb-0">
+        <header className="lg:hidden">
+          <div className="flex h-14 items-center bg-brand px-4 pt-1">
+            <Wordmark />
+          </div>
+          <Wave className="-mt-px h-8 w-full text-brand" />
         </header>
-        <main id="main" key={pathname} className="page-enter mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main id="main" key={pathname} className="page-enter mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-1 sm:px-6 lg:py-8">
           <Outlet />
         </main>
-        <footer className="hidden border-t border-line px-6 py-4 text-xs text-ink-subtle lg:block">
+        <footer className="hidden border-t border-line px-8 py-4 text-xs text-ink-subtle lg:block">
           {appName} · Built by BAGSGRAPHICS TECHNOLOGIES
         </footer>
       </div>
 
       <nav aria-label="Tabs" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 lg:hidden">
-        <ul className="glass mx-auto flex max-w-md justify-around rounded-full px-2">
+        <ul className="glass-navy mx-auto flex max-w-md justify-around rounded-full px-2">
           {tabs.map((t) => (
             <li key={t.to} className="flex-1">
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-transform duration-100 active:scale-90", isActive ? "text-accent" : "text-ink-muted")
+                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-transform duration-100 active:scale-90", isActive ? "text-accent-bright" : "text-on-brand-muted")
                 }
               >
-                {t.to === "/report" ? (
-                  <span className="-mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent shadow-pop ring-4 ring-canvas">
-                    <Icon name="plus" className="size-6" />
-                  </span>
-                ) : (
-                  <Icon name={t.icon} className="size-6" />
-                )}
-                {t.label}
-                {t.to === "/notifications" && count > 0 && (
-                  <span className="absolute right-1/4 top-1 rounded-full bg-accent px-1 text-[10px] text-on-accent">{count}</span>
+                {({ isActive }) => (
+                  <>
+                    {t.to === "/report" ? (
+                      <span className="liquid -mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-canvas">
+                        <Icon name="plus" className="size-6" weight="bold" />
+                      </span>
+                    ) : (
+                      <Icon name={t.icon} className="size-6" weight={isActive ? "fill" : "regular"} />
+                    )}
+                    {t.label}
+                    {t.to === "/notifications" && count > 0 && (
+                      <span className="absolute right-1/4 top-1 rounded-full bg-accent px-1 text-[10px] text-on-accent">{count}</span>
+                    )}
+                  </>
                 )}
               </NavLink>
             </li>
@@ -127,9 +143,9 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setMoreOpen(true)}
-                className="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-ink-muted transition-transform duration-100 active:scale-90"
+                className="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-on-brand-muted transition-transform duration-100 active:scale-90"
               >
-                <Icon name="list" className="size-6" />
+                <Icon name="more" className="size-6" />
                 More
               </button>
             </li>

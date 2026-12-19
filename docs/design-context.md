@@ -16,6 +16,16 @@ BAGSGRAPHICS TECHNOLOGIES · 17 December 2026 · method: bg-design-context
 - **The one action:** a student → "Report a fault"; a manager → "Book"; an artisan → the next job's status button.
 
 ## 2. References
+**Restyle (BAGS, 19 Dec 2026): navy + white + coral, replacing the green.** BAGS supplied four new references (all seen as screenshots):
+| Reference | What we take | What we don't take |
+|---|---|---|
+| A navy-and-white mobile app kit with a curved wave header on every screen (a mentoring app's screens) | Deep navy top band whose bottom edge sweeps into the white body; brand mark in the navy band; full-width dark pill buttons | Its screens, logo, illustrations and text |
+| A chat app concept (navy + white + coral) | Navy band with a large rounded inner corner where the white content panel starts; a segmented pill control on a navy track; one coral accent for the main action; soft lavender-white canvas | Its chat layouts, avatars and illustrations |
+| A "liquid glass" UI kit showcase | Glossy pill controls: a bright top edge, a soft inner glow and a tinted shadow under the main buttons and tab bar | The rainbow refraction colours (one accent only) |
+| A property site concept with floating glass panels over a photo | Frosted glass cards floating over a rich background, round icon rail | Its photo, layout and property content |
+
+Earlier lead reference (white + green hotel UI kit, 17 Dec), kept for structure only: pill buttons, pill filter tabs, bottom tab bar, success dialog, star rating.
+
 **Lead reference (chosen by BAGS, 17 Dec 2026):** a screenshot of a white-and-green hotel-booking mobile UI kit that BAGS supplied (seen). What we take: white screens with one confident green; soft rounded cards; pill buttons; pill filter tabs (Ongoing/Completed/Cancelled → Active/Fixed/Closed); a bottom tab bar on phones; full-width primary buttons; a success dialog after an action; a star-rating step; a profile list with a sign-out confirmation sheet. What we don't take: its layouts one-to-one, hotel imagery, payment and QR screens, card art, or any text. Our screens are built around faults, rooms and visits.
 
 Supporting references (suggested by us):
@@ -57,4 +67,6 @@ MaintainX and UpKeep were read only as text: their feature lists and navigation.
 ## 7. Directions
 Three directions are in [design-directions.html](design-directions.html). **Decision (BAGS, 17 Dec 2026): build in the style of BAGS's own reference** (white + green, rounded, mobile-app feel), keeping one idea from B · Signal: red and amber marks for Emergency and High priority only.
 
-Tokens: green accent `#0d7e43` (darkened from `#119a52` in the accessibility check so white text meets WCAG AA), white surfaces on a `#f4f7f5` canvas, ink `#0f1a14`, radius 16 px for cards and fully rounded buttons, system sans (no web font, for speed). Motion: small.
+~~Tokens: green accent `#0d7e43` (darkened from `#119a52` in the accessibility check so white text meets WCAG AA), white surfaces on a `#f4f7f5` canvas, ink `#0f1a14`, radius 16 px for cards and fully rounded buttons, system sans (no web font, for speed). Motion: small.~~ (replaced 19 Dec 2026)
+
+**Current tokens (19 Dec 2026):** navy chrome `#151a3d` (white text 16.8:1), coral action `#c8364f` (white text 5.1:1; on pale coral `#fff0f2` 4.6:1), bright coral `#ff8a9c` only on navy (7.5:1), lavender-white canvas `#eef0f8`, ink `#141a33`. Status colours stay separate from coral (Emergency red `#b3261e` always with its word). **Dark mode** follows the phone setting: canvas `#0b0e22`, surfaces `#151a36`, coral `#ff7b8e` with dark text (7.7:1). Icons: Phosphor (BAGS approved the dependency), regular weight, filled when active. Motion stays small; the glass is a labelled web approximation of Apple's Liquid Glass.

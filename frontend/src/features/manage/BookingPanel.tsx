@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, errorMessage } from "../../lib/api";
 import { formatPhone, formatWindow, todayISO, ZONE, type Booking, type TicketDetail } from "../../lib/hmd";
-import { Button, Card, EmptyState, ErrorState, SkeletonRows, SuccessDialog, cn, useToast } from "../../ui";
+import { Button, Card, EmptyState, ErrorState, Icon, SkeletonRows, SuccessDialog, cn, useToast } from "../../ui";
 
 interface FreeWindow {
   start: string;
@@ -147,12 +147,14 @@ export function BookingPanel({ ticket, current }: { ticket: TicketDetail; curren
         action={
           <>
             {result?.whatsAppToStudent && (
-              <a href={result.whatsAppToStudent} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center rounded-full bg-[#25d366] font-semibold text-[#06331a]">
+              <a href={result.whatsAppToStudent} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#25d366] font-semibold text-[#06331a]">
+                <Icon name="whatsapp" weight="fill" className="size-5" />
                 WhatsApp the student
               </a>
             )}
             {result && (
-              <a href={result.whatsAppToArtisan} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center rounded-full border border-[#25d366] font-semibold text-[#0a6b38]">
+              <a href={result.whatsAppToArtisan} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#25d366] font-semibold text-[#0a6b38] dark:text-[#5fe08f]">
+                <Icon name="whatsapp" className="size-5" />
                 WhatsApp {result.booking.artisanName}
               </a>
             )}

@@ -7,7 +7,7 @@ Quality level: **Full** (bg-quality-gates). Run on 19 December 2026 on the devel
 | 1 | Automated tests | **Pass** |
 | 2 | Code review | **Pass** (9 findings, all fixed) |
 | 3 | Security | **Pass** (no critical or high; 4 medium and 4 low fixed) |
-| 4 | Mobile and accessibility | **Pass** (6 contrast failures found and fixed) |
+| 4 | Mobile and accessibility | **Pass** (rechecked after the navy restyle, light and dark) |
 | 5 | Speed | **Pass** (1 failure found and fixed) |
 
 ## 1. Automated tests
@@ -15,7 +15,7 @@ Quality level: **Full** (bg-quality-gates). Run on 19 December 2026 on the devel
 |---|---|---|
 | Backend: unit + integration on real Postgres (Testcontainers), coverage gate ≥70% per service | `cd backend && ./mvnw verify` | 89 tests, 0 failures; all coverage checks met |
 | Frontend: unit + component (Vitest, MSW) | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | 24 tests pass; lint and types clean; build OK |
-| End to end (Playwright, running stack) | `E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e --workers=1` | 7 pass, 3 skipped (the multi-browser tests run once, as they open their own phone and laptop browsers) |
+| End to end (Playwright, running stack) | `E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e --workers=1` | 7 pass, 3 skipped (rerun after the restyle: same) (the multi-browser tests run once, as they open their own phone and laptop browsers) |
 
 The main journey (`e2e/hmd.spec.ts`) uses three browsers at once:
 1. A student on a 360 px phone reports the demo fault and sees the keyword triage's safety tip.
@@ -93,11 +93,12 @@ Mechanical checks (done):
 ## 4. Mobile and accessibility
 - **Layout:** no sideways scrolling on any key screen at 360, 768 and 1280 px (e2e test over 12 screens × 3 widths).
 - **Keyboard:** sign-in works with the keyboard only, and the focus ring is visible (e2e test). The skip link is in the app shell.
-- **Contrast (WCAG AA), measured from the design tokens:** 6 pairs failed at first, fixed in commit `86e9bba`.
-  - green `#119a52` → `#0d7e43` (white on green 3.6 → 5.1:1; green on pale green 3.2 → 4.5:1)
-  - faint text `#6b7a71` → `#64726a` (4.0 → 4.5:1 or better)
-  - form borders `#c9d3cd` → `#888f8b` (1.5 → 3.1:1 or better)
-  - All other pairs: 4.8:1 to 17.8:1.
+- **Restyle (19 Dec 2026, BAGS):** navy + white + coral with dark mode replaced the green look. Contrast was measured again from the new tokens, in both modes, before any screen was built:
+  - Light: ink on canvas 15.1:1; muted text 7.1:1; faint text 4.8:1 or better on every background; white on coral 5.1:1; coral on pale coral 4.6:1 (first try 4.4:1 failed, pale coral lightened to `#fff0f2`); coral text on navy only via the brighter `#ff8a9c` (7.5:1; plain coral on navy was 3.3:1 and isn't used for text there); form borders 3.2:1 or better.
+  - Dark: ink 16.8:1; faint text 5.8:1 or better; dark text on coral 7.7:1; status colours on their tints 6.1:1 or better; form borders 4.1:1.
+  - Status colours stay separate from coral, and Emergency always shows its word.
+- The earlier green-theme fixes (commit `86e9bba`) are superseded by the above.
+- **Checked by eye** at 360 px (light and dark) and 1280 px: sign-in, queue, insights. Fixed on the way: "Queue" and "Insights" were both highlighted on Insights (the Queue link now matches only its own page).
 - **Reduced motion / transparency / more contrast:** each has a fallback (fades only; solid surfaces; solid borders).
 - **Design:** follows the chosen direction (BAGS's own white + green reference) with real content from the brief; no invented facts.
 
@@ -113,6 +114,14 @@ Mechanical checks (done):
 The fixes are in commit `9c0c9e3`:
 - nginx gzip was off, so the script was sent uncompressed (516 KB → 148 KB on the wire)
 - sign-in pages waited for the session check before painting anything
+
+**After the navy restyle (19 Dec 2026):** same throttling, median of 3 runs. The script grew by 16 KB gzipped (Phosphor icons ship all six weights per icon), with no measurable cost:
+
+| Page | LCP light | LCP dark | CLS |
+|---|---|---|---|
+| /login | 1,656 ms | 1,520 ms | 0 |
+| /signup | 1,592 ms | 1,544 ms | 0 |
+| /forgot-password | 1,612 ms | 1,616 ms | 0 |
 
 Input-to-paint was 24–26 ms (target < 200 ms).
 

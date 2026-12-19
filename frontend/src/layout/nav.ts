@@ -16,7 +16,7 @@ export const nav: NavItem[] = [
   { to: "/", label: "Home", icon: "home", permission: "tickets:report", end: true, mobile: true },
   { to: "/tickets", label: "My tickets", icon: "list", permission: "tickets:report", mobile: true },
   { to: "/report", label: "Report", icon: "plus", permission: "tickets:report", mobile: true },
-  { to: "/manage", label: "Queue", icon: "inbox", permission: "tickets:manage", mobile: true },
+  { to: "/manage", label: "Queue", icon: "inbox", permission: "tickets:manage", end: true, mobile: true },
   { to: "/manage/insights", label: "Insights", icon: "chart", permission: "insights:read", mobile: true },
   { to: "/manage/artisans", label: "Artisans", icon: "tool", permission: "artisans:manage" },
   { to: "/jobs", label: "My jobs", icon: "tool", permission: "jobs:work", mobile: true },
