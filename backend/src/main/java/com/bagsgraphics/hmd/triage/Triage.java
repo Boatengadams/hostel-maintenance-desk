@@ -81,9 +81,20 @@ public class Triage {
         return confirmedAt != null && suggestedCategoryId.equals(finalCategoryId) && suggestedPriority == finalPriority;
     }
 
+    /**
+     * AI text is shown to staff and copied into messages: strip anything that could pass as an instruction to
+     * contact or pay someone (links, phone numbers, money amounts). Prompt injection via the report can't add them.
+     */
+    static String clean(String s) {
+        if (s == null) return null;
+        return s.replaceAll("(?i)\\b(?:https?://|www\\.)\\S+", "[link removed]")
+                .replaceAll("(?:\\+?\\d[\\d\\s-]{7,}\\d)", "[number removed]")
+                .replaceAll("(?i)(?:GH[S₵C]?|₵|\\$|USD|cedis?)\\s?\\d[\\d,.]*|\\d[\\d,.]*\\s?(?:GH[S₵C]?|₵|cedis?)", "[amount removed]");
+    }
+
     private static String cut(String s) {
         if (s == null || s.isBlank()) return null;
-        String t = s.strip().replaceAll("\\s+", " ");
+        String t = clean(s).strip().replaceAll("\\s+", " ");
         return t.length() > 300 ? t.substring(0, 297) + "..." : t;
     }
 

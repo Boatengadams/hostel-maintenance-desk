@@ -27,5 +27,9 @@ public class TicketJobs {
     public void photoRetention() {
         int n = tickets.deleteOldPhotos();
         if (n > 0) log.info("Deleted {} ticket photos past retention", n);
+        int u = tickets.deleteUnattachedUploads();
+        if (u > 0) log.info("Deleted {} unattached uploads", u);
+        int a = tickets.purgeOldAiExcerpts();
+        if (a > 0) log.info("Cleared {} old AI input excerpts", a);
     }
 }

@@ -288,6 +288,22 @@ public class TicketService {
         return fileIds.size();
     }
 
+    /** Uploads never attached to a report are removed after a day (no unbounded disk use, Act 843). */
+    public int deleteUnattachedUploads() {
+        List<UUID> ids = jdbc.queryForList("""
+                select f.id from files f where f.created_at < ?
+                  and not exists (select 1 from ticket_photos p where p.file_id = f.id)
+                """, UUID.class, java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(1))));
+        ids.forEach(id -> files.deleteAsSystem(id, "unattached upload older than 24 hours"));
+        return ids.size();
+    }
+
+    /** L5: the AI log keeps the student's text excerpt for 12 months only. */
+    public int purgeOldAiExcerpts() {
+        return jdbc.update("update ai_suggestions set input_excerpt = null where input_excerpt is not null and created_at < ?",
+                java.sql.Timestamp.from(Instant.now().minus(PHOTO_RETENTION)));
+    }
+
     // ---------- helpers ----------
     private Ticket requireReporter(UUID id) {
         Ticket t = lock(id);

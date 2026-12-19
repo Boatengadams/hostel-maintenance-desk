@@ -161,6 +161,13 @@ public class PeopleService {
     public ArtisanDto updateArtisan(UUID id, ArtisanUpdate req) {
         Artisan a = artisans.findById(id).orElseThrow(() -> ApiException.notFound("Artisan"));
         User u = users.findById(id).orElseThrow(() -> ApiException.notFound("Artisan"));
+        boolean admin = CurrentUser.hasAuthority("catalog:manage");
+        if (!admin && !u.roleNames().equals(java.util.Set.of("ARTISAN"))) {
+            throw ApiException.forbidden("You can only edit artisan accounts.");
+        }
+        if (!admin && req.active() && u.isDisabledByAdmin()) {
+            throw ApiException.forbidden("An administrator disabled this artisan. Only an administrator can re-enable them.");
+        }
         a.update(PhoneNumbers.normalizeGhana(req.phone()), categories(req.categoryIds()), req.active());
         u.setFullName(req.fullName());
         if (u.isEnabled() && !req.active()) {

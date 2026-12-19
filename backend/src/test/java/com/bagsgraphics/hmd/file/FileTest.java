@@ -28,8 +28,8 @@ class FileTest extends IntegrationTest {
 
     @Test
     void uploadDownloadAndDelete() throws Exception {
-        User owner = newUser();
-        User other = newUser();
+        User owner = newResident(HALL_A, "A11");
+        User other = newResident(HALL_A, "A12");
         String to = token(owner.getEmail(), PASSWORD);
 
         String body = mvc.perform(multipart("/api/files")
@@ -58,7 +58,7 @@ class FileTest extends IntegrationTest {
 
     @Test
     void disguisedAndEmptyFilesAreRejected() throws Exception {
-        String t = token(newUser().getEmail(), PASSWORD);
+        String t = token(newResident(HALL_B, "A01").getEmail(), PASSWORD);
         mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", EXE))
                         .header("Authorization", bearer(t)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("file_type_not_allowed"));
@@ -75,5 +75,19 @@ class FileTest extends IntegrationTest {
         assertThat(FileService.cleanName("C:\\Users\\x\\report.pdf")).isEqualTo("report.pdf");
         assertThat(FileService.cleanName("..")).isEqualTo("file");
         assertThat(FileService.cleanName("a".repeat(300) + ".pdf")).hasSize(150).endsWith(".pdf");
+    }
+
+    @Test
+    void onlyResidentsUploadAndThereIsADailyCap() throws Exception {
+        mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", PNG))
+                .header("Authorization", bearer(token(newUser().getEmail(), PASSWORD)))).andExpect(status().isForbidden());
+        User r = newResident(HALL_B, "A03");
+        jdbc.update("""
+                insert into files (id, owner_id, original_name, content_type, size_bytes, sha256, storage_key, created_at, updated_at)
+                select gen_random_uuid(), ?, 'x.png', 'image/png', 1, 'x', 'k-' || gen_random_uuid(), now(), now() from generate_series(1, ?)
+                """, r.getId(), FileService.MAX_UPLOADS_PER_DAY);
+        mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", PNG))
+                .header("Authorization", bearer(token(r.getEmail(), PASSWORD))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("too_many_uploads"));
     }
 }

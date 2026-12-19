@@ -257,4 +257,20 @@ class PeopleTest extends IntegrationTest {
                 .content("{\"email\":\"%s\",\"fullName\":\"Ama Student\"}".formatted(email))).andExpect(status().isAccepted());
         org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.after(1500).never()).send(eq(email), anyString(), anyString());
     }
+
+    @Test
+    void managersCantReEnableAnArtisanAnAdminDisabled() throws Exception {
+        User art = newArtisan("Plumbing");
+        String body = "{\"fullName\":\"Yaw\",\"phone\":\"0201234567\",\"categoryIds\":[\"%s\"],\"active\":%s}";
+        // Admin disables the account (users endpoint sets disabled_by_admin).
+        mvc.perform(put("/api/admin/users/" + art.getId()).header("Authorization", bearer(adminToken())).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Yaw\",\"enabled\":false,\"roleIds\":[\"%s\"]}".formatted(roles.findByName("ARTISAN").orElseThrow().getId())))
+                .andExpect(status().isOk());
+        String m = token(newManager(HALL_A).getEmail(), PASSWORD);
+        mvc.perform(put("/api/admin/artisans/" + art.getId()).header("Authorization", bearer(m)).contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted(categoryId("Plumbing"), true))).andExpect(status().isForbidden());
+        // An admin can.
+        mvc.perform(put("/api/admin/artisans/" + art.getId()).header("Authorization", bearer(adminToken())).contentType(MediaType.APPLICATION_JSON)
+                .content(body.formatted(categoryId("Plumbing"), true))).andExpect(status().isOk());
+    }
 }

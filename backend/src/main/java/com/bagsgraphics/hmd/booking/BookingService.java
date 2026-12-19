@@ -285,7 +285,8 @@ public class BookingService {
 
     private String artisanMessage(Ticket t, Booking b, Artisan a) {
         String category = t.getCategoryId() == null ? "" : campus.category(t.getCategoryId()).getName();
-        String tools = triage.toolsFor(t.getId()).map(x -> " Bring: " + x + ".").orElse("");
+        // Tools come from the AI suggestion: include them only after a manager confirmed the triage.
+        String tools = t.isTriageConfirmed() ? triage.toolsFor(t.getId()).map(x -> " Suggested tools: " + x + ".").orElse("") : "";
         String student = people.resident(t.getReporterId()).map(r -> " Student: " + name(t.getReporterId()) + ", " + r.getPhone() + ".").orElse("");
         String priority = t.getPriority() == null ? "" : ", " + t.getPriority().name().charAt(0) + t.getPriority().name().substring(1).toLowerCase(Locale.ROOT);
         return WhatsAppLinks.link(a.getPhone(), "New job " + t.label() + " (" + category + priority + "): "

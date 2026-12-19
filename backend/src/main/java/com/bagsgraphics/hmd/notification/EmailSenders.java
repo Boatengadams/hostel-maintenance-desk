@@ -17,13 +17,14 @@ public class EmailSenders {
 
     /** Development default: prints the email to the log instead of sending it. */
     @Bean
-    @ConditionalOnProperty(name = "app.mail.mode", havingValue = "console", matchIfMissing = true)
+    @ConditionalOnProperty(name = "app.mail.mode", havingValue = "console")
     EmailSender consoleEmailSender() {
+        log.warn("MAIL_MODE=console: emails, including password-reset and sign-up links, are written to the log. Development only.");
         return (to, subject, body) -> log.info("EMAIL to={} subject={}\n{}", to, subject, body);
     }
 
     @Bean
-    @ConditionalOnProperty(name = "app.mail.mode", havingValue = "smtp")
+    @ConditionalOnProperty(name = "app.mail.mode", havingValue = "smtp", matchIfMissing = true)
     EmailSender smtpEmailSender(JavaMailSender mailSender, AppProperties props) {
         return (to, subject, body) -> {
             SimpleMailMessage msg = new SimpleMailMessage();

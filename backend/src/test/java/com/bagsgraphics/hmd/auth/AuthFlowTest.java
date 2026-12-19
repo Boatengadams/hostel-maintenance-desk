@@ -181,4 +181,32 @@ class AuthFlowTest extends IntegrationTest {
             pool.shutdown();
         }
     }
+
+    @Test
+    void tenWrongPasswordsLockThatAccountNotEveryone() throws Exception {
+        User u = newUser();
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"wrong-one-%d\"}".formatted(u.getEmail(), i))).andExpect(status().isUnauthorized());
+        }
+        // Even the right password is refused for now; another account is unaffected.
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(u.getEmail(), PASSWORD)))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("rate_limited"));
+        login(newUser().getEmail(), PASSWORD);
+    }
+
+    @Test
+    void overlongPasswordsAndLinkNamesAreRefusedCleanly() throws Exception {
+        User u = newUser();
+        String t = token(u.getEmail(), PASSWORD);
+        String long80 = "a".repeat(40) + "é".repeat(20); // 80 bytes in UTF-8, 60 characters
+        mvc.perform(post("/api/auth/me/password").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(PASSWORD, long80)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("password_too_long"));
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(u.getEmail(), long80))).andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/auth/me").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Pay at https://evil.example\"}")).andExpect(status().isBadRequest());
+    }
 }

@@ -50,16 +50,50 @@ public class AuthService {
     /** Access token for the response body plus the raw refresh token for the httpOnly cookie. */
     public record Session(String accessToken, long expiresIn, String refreshToken, User user) {}
 
+    /** Per-account failed-attempt limit: 10 wrong passwords per account per 15 minutes. */
+    private final java.util.Map<String, java.util.Deque<Instant>> failures = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, java.util.Deque<Instant>> e) {
+                    return size() > 10_000;
+                }
+            });
+    static final int MAX_FAILURES = 10;
+    static final Duration FAILURE_WINDOW = Duration.ofMinutes(15);
+
+    private void requireNotLockedOut(String email) {
+        var d = failures.get(email);
+        if (d == null) return;
+        synchronized (d) {
+            Instant cutoff = Instant.now().minus(FAILURE_WINDOW);
+            while (!d.isEmpty() && d.peekFirst().isBefore(cutoff)) d.pollFirst();
+            if (d.size() >= MAX_FAILURES) {
+                throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "rate_limited",
+                        "Too many wrong passwords for this account. Try again in 15 minutes or reset your password.");
+            }
+        }
+    }
+
+    private void recordFailure(String email) {
+        var d = failures.computeIfAbsent(email, k -> new java.util.ArrayDeque<>());
+        synchronized (d) {
+            d.addLast(Instant.now());
+        }
+    }
+
     @Transactional
     public Session login(String rawEmail, String password, String ip, String userAgent) {
         String normalized = User.normalizeEmail(rawEmail);
+        requireNotLockedOut(normalized);
         User user = users.findByEmail(normalized).orElse(null);
         if (user == null) {
             passwordEncoder.matches(password, dummyHash);
+            recordFailure(normalized);
             audit.recordAs(null, normalized, "LOGIN_FAILED", "user", null, "unknown email");
             throw ApiException.unauthorized("bad_credentials", BAD_LOGIN);
         }
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            recordFailure(normalized);
             audit.recordAs(user.getId(), user.getEmail(), "LOGIN_FAILED", "user", user.getId().toString(), "wrong password");
             throw ApiException.unauthorized("bad_credentials", BAD_LOGIN);
         }
@@ -69,6 +103,7 @@ public class AuthService {
             throw ApiException.unauthorized("account_inactive",
                     "Your account is not active. If you just signed up, click the link we emailed you.");
         }
+        failures.remove(normalized);
         user.setLastLoginAt(Instant.now());
         audit.recordAs(user.getId(), user.getEmail(), "LOGIN", "user", user.getId().toString(), null);
         return newSession(user, UUID.randomUUID(), ip, userAgent);

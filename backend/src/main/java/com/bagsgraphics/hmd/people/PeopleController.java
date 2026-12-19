@@ -40,14 +40,14 @@ public class PeopleController {
     /** Names: letters (any language), spaces and . ' - only. No links or line breaks can reach an email. */
     public record SignupRequest(@NotBlank @Email @Size(max = 254) String email,
                                 @NotBlank @Size(max = 120)
-                                @jakarta.validation.constraints.Pattern(regexp = "\\p{L}[\\p{L} .'-]*", message = "use letters, spaces and . ' - only") String fullName) {}
+                                @jakarta.validation.constraints.Pattern(regexp = "\\s*\\p{L}[\\p{L} .'-]*\\s*", message = "use letters, spaces and . ' - only") String fullName) {}
 
     public record EmailRequest(@NotBlank @Email String email) {}
 
     /** The password is chosen here, after the mailbox owner opened the link. */
     public record VerifyRequest(@NotBlank @Size(max = 200) String token,
                                 @NotBlank @Size(max = 120)
-                                @jakarta.validation.constraints.Pattern(regexp = "\\p{L}[\\p{L} .'-]*", message = "use letters, spaces and . ' - only") String fullName,
+                                @jakarta.validation.constraints.Pattern(regexp = "\\s*\\p{L}[\\p{L} .'-]*\\s*", message = "use letters, spaces and . ' - only") String fullName,
                                 @NotBlank @Size(min = 10, max = 128, message = "must be 10 to 128 characters") String password) {}
 
     // ---------- public sign-up (D1) ----------

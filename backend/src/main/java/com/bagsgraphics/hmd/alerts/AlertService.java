@@ -69,8 +69,9 @@ public class AlertService {
             Ticket t = tickets.find(e.ticketId());
             if (!e.confirmed() && t.getPriority() == Priority.EMERGENCY) {
                 for (UUID m : managers(t)) {
-                    notifications.notify(m, "Emergency: " + t.label(), t.getRoom().label() + ". " + t.getDescription()
-                            + "\nOpen the ticket to confirm and book an artisan now.", link(t), true);
+                    // No student-typed text in the email: read it in the app, where it is clearly the student's words.
+                    notifications.notify(m, "Emergency: " + t.label(), t.getRoom().label()
+                            + ". A report was sorted as an emergency.\nOpen the ticket to check it and book an artisan now.", link(t), true);
                 }
             }
             push(t);

@@ -15,8 +15,8 @@ spring:
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
   servlet:
     multipart:
-      max-file-size: ${UPLOAD_MAX_SIZE:10MB}
-      max-request-size: ${UPLOAD_MAX_REQUEST:11MB}
+      max-file-size: ${UPLOAD_MAX_SIZE:5MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST:6MB}
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
@@ -71,11 +71,11 @@ app:
     admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
     admin-name: ${BOOTSTRAP_ADMIN_NAME:Administrator}
   mail:
-    mode: ${MAIL_MODE:console}
+    mode: ${MAIL_MODE:smtp}
     from: ${MAIL_FROM:no-reply@localhost}
   storage:
     local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
-    max-bytes: ${STORAGE_MAX_BYTES:10485760}
+    max-bytes: ${STORAGE_MAX_BYTES:5242880}
     allowed-types: ${STORAGE_ALLOWED_TYPES:image/png,image/jpeg,image/webp,application/pdf}
   ai:
     api-key: ${ANTHROPIC_API_KEY:}

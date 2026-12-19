@@ -61,7 +61,8 @@ public class AuthController {
     public record ChangePasswordRequest(@NotBlank String currentPassword,
                                         @NotBlank @Size(min = 10, max = 128, message = "must be 10 to 128 characters") String newPassword) {}
 
-    public record UpdateProfileRequest(@NotBlank @Size(max = 120) String fullName) {}
+    public record UpdateProfileRequest(@NotBlank @Size(max = 120)
+                                       @jakarta.validation.constraints.Pattern(regexp = "\\s*\\p{L}[\\p{L} .'-]*\\s*", message = "use letters, spaces and . ' - only") String fullName) {}
 
     public record MeResponse(UUID id, String email, String fullName, Set<String> roles, Set<String> permissions) {
         static MeResponse from(User u) {

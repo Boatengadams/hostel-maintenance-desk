@@ -32,6 +32,7 @@ public class FileService {
     private final AuditService audit;
     private final AppProperties.Storage cfg;
     private final Tika tika = new Tika();
+    static final int MAX_UPLOADS_PER_DAY = 30;
 
     private final java.util.List<FileInUseCheck> inUseChecks;
 
@@ -56,6 +57,9 @@ public class FileService {
     public FileResponse upload(UUID ownerId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("empty_file", "Choose a file to upload.");
+        }
+        if (repo.countByOwnerIdAndCreatedAtAfter(ownerId, Instant.now().minus(java.time.Duration.ofDays(1))) >= MAX_UPLOADS_PER_DAY) {
+            throw ApiException.conflict("too_many_uploads", "You have uploaded too many files today. Try again tomorrow.");
         }
         if (file.getSize() > cfg.maxBytes()) {
             throw ApiException.badRequest("file_too_large", "The file is larger than " + (cfg.maxBytes() / 1_048_576) + " MB.");

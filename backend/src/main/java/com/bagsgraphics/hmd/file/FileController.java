@@ -35,6 +35,7 @@ public class FileController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('tickets:report')") // only fault photos are uploaded here
     public FileResponse upload(@RequestParam("file") MultipartFile file) {
         return files.upload(CurrentUser.requireId(), file);
     }

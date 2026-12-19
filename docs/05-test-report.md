@@ -1,0 +1,124 @@
+# Test report: Hostel Maintenance Desk (Group 14)
+
+Quality level: **Full** (bg-quality-gates). Run on 19 December 2026 on the development laptop (Kali, 4 CPU, ~7.7 GB RAM), against a clean Docker Compose stack with the demo hostels.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Automated tests | **Pass** |
+| 2 | Code review | **Pass** (9 findings, all fixed) |
+| 3 | Security | **Pass** (no critical or high; 4 medium and 4 low fixed) |
+| 4 | Mobile and accessibility | **Pass** (6 contrast failures found and fixed) |
+| 5 | Speed | **Pass** (1 failure found and fixed) |
+
+## 1. Automated tests
+| Suite | Command | Result |
+|---|---|---|
+| Backend: unit + integration on real Postgres (Testcontainers), coverage gate ≥70% per service | `cd backend && ./mvnw verify` | 83 tests, 0 failures; all coverage checks met |
+| Frontend: unit + component (Vitest, MSW) | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | 24 tests pass; lint and types clean; build OK |
+| End to end (Playwright, running stack) | `E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e --workers=1` | 7 pass, 3 skipped (the multi-browser tests run once, as they open their own phone and laptop browsers) |
+
+The main journey (`e2e/hmd.spec.ts`) uses three browsers at once:
+1. A student on a 360 px phone reports the demo fault and sees the keyword triage's safety tip.
+2. A manager on a laptop confirms the suggestion and books the electrician. The WhatsApp links are checked.
+3. The student's screen updates by itself.
+4. The artisan on a phone works the job: on the way → started → fixed with a note.
+5. The student rates it 5 stars and the ticket closes.
+
+### Requirement → test
+| Requirement | Tested by |
+|---|---|
+| FR1 sign-up (D1), profile | `PeopleTest` (KNUST domain only, link verifies and sets name + password, re-signup can't hijack, admin-disabled stays disabled, names can't carry links), frontend `hmd.test` sign-up + room setup |
+| FR2 report, photos, times | `TicketTest` (profile required, validation, own photos only, photo reuse 400, 10/day incl. a 16-way race), e2e journey |
+| FR3/FR4 AI + keyword triage | `TriageServiceTest` (valid AI answer, unknown category, bad priority, junk, refusal → keywords; prompt marks report as data), `TriageTest` (demo case → Electrical/Emergency) |
+| FR5 numbers + log | `TicketTest` (HMD-number, append-only log trigger) |
+| FR6 my tickets | `TicketTest`, frontend `hmd.test` |
+| FR7 queue, overdue | `TicketTest` (scope by hostel, urgency order, overdue flag), frontend queue test |
+| FR8 confirm/correct | `TriageTest` (other hostel 404, MANUAL before AI, late AI can't overwrite) |
+| FR9/FR10 suggest + book, no clash | `BookingTest` (trade match, free windows, student-time marks, overlap 409, two managers at once: one wins, reschedule) |
+| FR11/FR12 day sheet + updates | `BookingTest` (only booked artisan, notes required, can't-attend returns to queue, actions only from valid states, access ends with the job), frontend artisan test |
+| FR13/FR14 notifications, WhatsApp | `AlertsTest` (right people, emails only for key moments, other hostel hears nothing), `BookingTest` (wa.me links) |
+| NFR2 live updates < 5 s | `AlertsTest` (SSE event measured < 5 s), e2e journey (student screen updates without reload) |
+| FR15 confirm/rate/reopen | `TicketTest`, frontend `hmd.test` (thank-you survives the ticket closing) |
+| FR16 / R6 insights | `InsightsTest` (each figure vs known data, scope by hostel) |
+| FR17 auto-close, NFR8 photo retention | `TicketTest` (5 days → closed; 12 months → photos deleted) |
+| FR18 cancel | `TicketTest` |
+| FR19 / NFR6 catalogue as data | `CampusTest` |
+| NFR4 server checks every request | permission tests in every integration test class; endpoint inventory below |
+| NFR7 AI only suggests | booking refuses until a person confirms (`BookingTest`), AI output validated (`TriageServiceTest`) |
+
+**Endpoint inventory:** 27 endpoints have no `@PreAuthorize`. They are either public sign-in endpoints or check ownership/ticket access in the service layer: own files, own notifications, ticket viewers (reporter, the hostel's manager, the booked artisan while the job is live). Each rule has a test.
+
+## 2. Code review
+An independent review (`/code-review high`) of the whole build (`0cf3d11..HEAD`) found 9 issues; all are fixed, each with a regression test (commit `c5e9b69`):
+- **important:**
+  - phone tab bar hid staff screens (now a "More" tab)
+  - a drag that started inside a dialog and ended on the scrim closed it and lost typed text
+  - the AI call held a database connection for its whole duration
+- **minor:**
+  - the sheet flashed back before closing
+  - photo reuse gave a 500
+  - attached photos could be deleted
+  - live streams outlived deactivation
+  - haptic fired on a blocked tap
+  - photo previews leaked memory
+
+## 3. Security
+An independent review (`security-reviewer` agent, read-only) of the whole repository found **no critical or high issues**. Its medium and low findings, and what was done (each fix has a test, re-run on 19 December 2026: backend 83 pass, frontend 24 pass, e2e 7 pass):
+
+| # | Finding | Fix | Test |
+|---|---|---|---|
+| M1 | A manager could re-enable an artisan an admin had disabled, or edit a non-artisan account through the artisan endpoint | Managers may only edit pure artisan accounts and can't undo an admin's disable | `PeopleTest.managersCantReEnableAnArtisanAnAdminDisabled` |
+| M2 | Text from users or the AI could carry scam content to artisans and students (names with links; AI text with phone numbers, links or money) | Names: letters, spaces and `.'-` only. AI text has links, phone numbers and amounts removed; tools reach the artisan only after a manager confirms the triage | `AuthFlowTest.overlongPasswordsAndLinkNamesAreRefusedCleanly`, `TriageCleanTest` |
+| M3 | Uploads not attached to a ticket stayed forever; any signed-in role could upload without limit | Only residents upload, 30 per day; unattached uploads deleted after 24 h by the nightly job | `FileTest.onlyResidentsUploadAndThereIsADailyCap`, `TicketTest.unattachedUploadsAndOldAiExcerptsArePurged` |
+| M4 | Password guessing was limited only per IP, which also locks out a whole campus NAT | Per-account limit: 10 failures in 15 min, then 429 for that account only; per-IP sign-in limit raised 6× | `AuthFlowTest.tenWrongPasswordsLockThatAccountNotEveryone`, `RateLimitFilterTest` |
+| L1 | Passwords over 72 bytes were silently cut by bcrypt | Refused with `password_too_long` | `AuthFlowTest.overlongPasswordsAndLinkNamesAreRefusedCleanly` |
+| L2 | Mail defaulted to console mode, which would log reset links in production | Default is SMTP; console mode logs a warning | config review |
+| L3 | Photos kept their EXIF data (can include GPS) when small enough to skip re-encoding | Always re-encoded in the browser | code review |
+| L5 | AI input excerpts were kept forever | Cleared after 12 months by the nightly job | `TicketTest.unattachedUploadsAndOldAiExcerptsArePurged` |
+| L4 | Access tokens stay valid up to 15 min after a role change | **Accepted** (short lifetime; refresh is checked against the live account) | – |
+| L6 | Production settings: strong `JWT_SECRET`, HTTPS in front of nginx, real SMTP, backups | **Goes into the handover checklist** (`docs/handover.md`) | – |
+| L7 | Forgot-password answers slightly faster for unknown emails (timing could reveal an account) | **Not fixed**: low risk (KNUST emails are guessable anyway, the endpoint is rate-limited) | – |
+
+Also checked by the reviewer: every endpoint has a permission check or service-layer ownership check; refresh cookie is httpOnly, SameSite=Strict, rotated with reuse detection; uploads are checked by content, not by name; the AI prompt marks the report as data and its output is validated; no SQL built from strings.
+
+
+Mechanical checks (done):
+- No `.env` or key files tracked. The secret-pattern scan of the full git history found nothing.
+- No student names or index numbers from the design files anywhere in the history.
+- `pnpm audit --prod`: no known vulnerabilities.
+- **Backend dependency audit (OWASP dependency-check): not run.** It needs a several-GB vulnerability database download on a nearly full disk. To do in CI.
+
+## 4. Mobile and accessibility
+- **Layout:** no sideways scrolling on any key screen at 360, 768 and 1280 px (e2e test over 12 screens × 3 widths).
+- **Keyboard:** sign-in works with the keyboard only, and the focus ring is visible (e2e test). The skip link is in the app shell.
+- **Contrast (WCAG AA), measured from the design tokens:** 6 pairs failed at first, fixed in commit `86e9bba`.
+  - green `#119a52` → `#0d7e43` (white on green 3.6 → 5.1:1; green on pale green 3.2 → 4.5:1)
+  - faint text `#6b7a71` → `#64726a` (4.0 → 4.5:1 or better)
+  - form borders `#c9d3cd` → `#888f8b` (1.5 → 3.1:1 or better)
+  - All other pairs: 4.8:1 to 17.8:1.
+- **Reduced motion / transparency / more contrast:** each has a fallback (fades only; solid surfaces; solid borders).
+- **Design:** follows the chosen direction (BAGS's own white + green reference) with real content from the brief; no invented facts.
+
+## 5. Speed
+**Pages:** Chromium at 360 px, CPU slowed 4×, 1.6 Mb/s with 150 ms latency.
+
+| Page | LCP before | LCP after | CLS |
+|---|---|---|---|
+| /login | 3,532 ms | 1,792 ms | 0 |
+| /signup | 3,556 ms | 1,688 ms | 0 |
+| /forgot-password | – | 1,692 ms | 0 |
+
+The fixes are in commit `9c0c9e3`:
+- nginx gzip was off, so the script was sent uncompressed (516 KB → 148 KB on the wire)
+- sign-in pages waited for the session check before painting anything
+
+Input-to-paint was 24–26 ms (target < 200 ms).
+
+**API:** 1,000 requests from 20 concurrent clients over the main read endpoints (queue, my tickets, day sheet, unread count, insights) gave 0 errors and 212 requests/s.
+
+| Requests | p50 | p95 | max |
+|---|---|---|---|
+| All | 78 ms | 198 ms | 428 ms |
+| Insights (slowest) | 138 ms | 259 ms | – |
+
+The target is p95 < 500 ms. The design's busiest-hour estimate is ~0.3 requests/s.

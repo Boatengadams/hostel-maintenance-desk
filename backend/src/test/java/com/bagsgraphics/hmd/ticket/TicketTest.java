@@ -277,4 +277,21 @@ class TicketTest extends IntegrationTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/files/" + loose).header("Authorization", bearer(t)))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void unattachedUploadsAndOldAiExcerptsArePurged() throws Exception {
+        String t = token(newResident(HALL_B, "B05").getEmail(), PASSWORD);
+        String loose = upload(t);
+        String kept = upload(t);
+        report(t, "The bathroom light switch is cracked", "[\"" + kept + "\"]");
+        jdbc.update("update files set created_at = now() - interval '2 days' where id in (?::uuid, ?::uuid)", loose, kept);
+        org.assertj.core.api.Assertions.assertThat(tickets.deleteUnattachedUploads()).isGreaterThanOrEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("select count(*) from files where id = ?::uuid", Integer.class, loose)).isZero();
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("select count(*) from files where id = ?::uuid", Integer.class, kept)).isEqualTo(1);
+        jdbc.update("""
+                insert into ai_suggestions (id, task, provider, fallback, input_chars, input_excerpt, latency_ms, created_at, updated_at)
+                values (gen_random_uuid(), 'triage', 'rules', true, 10, 'old text', 1, now() - interval '400 days', now())""");
+        org.assertj.core.api.Assertions.assertThat(tickets.purgeOldAiExcerpts()).isGreaterThanOrEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject("select count(*) from ai_suggestions where input_excerpt = 'old text'", Integer.class)).isZero();
+    }
 }

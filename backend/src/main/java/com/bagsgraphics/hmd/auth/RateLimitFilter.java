@@ -33,6 +33,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/api/auth/login", "/api/auth/refresh", "/api/auth/password/forgot", "/api/auth/password/reset",
             "/api/auth/signup", "/api/auth/verify-email", "/api/auth/resend-verification");
     private static final String REFRESH = "/api/auth/refresh";
+    private static final String LOGIN = "/api/auth/login";
     private static final int MAX_KEYS = 10_000;
 
     private final int perMinute;
@@ -80,7 +81,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String key = request.getRemoteAddr() + "|" + canonicalPath(request);
         // Refresh runs on every page load and needs a 256-bit secret cookie, so it gets a looser limit.
-        int limit = REFRESH.equals(canonicalPath(request)) ? perMinute * 6 : perMinute;
+        // Many students share one campus NAT address: login gets a looser per-IP limit (the per-account limit in
+        // AuthService does the real brute-force protection); refresh needs a 256-bit cookie anyway.
+        String p = canonicalPath(request);
+        int limit = REFRESH.equals(p) || LOGIN.equals(p) ? perMinute * 6 : perMinute;
         Bucket bucket = buckets.computeIfAbsent(key, k -> Bucket.builder()
                 .addLimit(l -> l.capacity(limit).refillGreedy(limit, Duration.ofMinutes(1)))
                 .build());

@@ -87,9 +87,33 @@ public class SecurityConfig {
         return reg;
     }
 
+    /** BCrypt reads at most 72 bytes: refuse longer passwords clearly on set, and never throw on sign-in. */
     @Bean
     PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        PasswordEncoder delegate = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        return new PasswordEncoder() {
+            @Override
+            public String encode(CharSequence raw) {
+                if (raw != null && raw.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                    throw com.bagsgraphics.hmd.common.ApiException.badRequest("password_too_long",
+                            "Use a password of at most 72 bytes (about 72 plain letters).");
+                }
+                return delegate.encode(raw);
+            }
+
+            @Override
+            public boolean matches(CharSequence raw, String encoded) {
+                if (raw != null && raw.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+                    return false;
+                }
+                return delegate.matches(raw, encoded);
+            }
+
+            @Override
+            public boolean upgradeEncoding(String encoded) {
+                return delegate.upgradeEncoding(encoded);
+            }
+        };
     }
 
     @Bean
