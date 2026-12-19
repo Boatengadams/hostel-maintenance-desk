@@ -209,6 +209,9 @@ class PeopleTest extends IntegrationTest {
         mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"fullName\":\"Attacker\",\"password\":\"Attacker-Pass-1\"}".formatted(email)))
                 .andExpect(status().isAccepted());
+        // Emails go out in the background: wait for the attacker's one before forgetting it, or it can land later
+        // and be counted as the owner's.
+        verify(emailSender, timeout(5000)).send(eq(email), eq("Confirm your email"), org.mockito.ArgumentMatchers.anyString());
         clearInvocations(emailSender);
         String token = signUp(email);
         mvc.perform(post("/api/auth/verify-email").contentType(MediaType.APPLICATION_JSON).content(verifyBody(token)))

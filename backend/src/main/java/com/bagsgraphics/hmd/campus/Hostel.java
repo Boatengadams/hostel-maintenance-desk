@@ -19,6 +19,13 @@ public class Hostel extends BaseEntity {
     @Column(nullable = false)
     private boolean active = true;
 
+    /** The hall's own colours as #rrggbb (optional). The frontend derives readable shades from them. */
+    @Column(name = "color_primary", length = 7)
+    private String colorPrimary;
+
+    @Column(name = "color_secondary", length = 7)
+    private String colorSecondary;
+
     protected Hostel() {}
 
     public Hostel(String name, String area) {
@@ -32,7 +39,18 @@ public class Hostel extends BaseEntity {
         this.active = active;
     }
 
+    public void setColours(String primary, String secondary) {
+        this.colorPrimary = normalise(primary);
+        this.colorSecondary = this.colorPrimary == null ? null : normalise(secondary);
+    }
+
+    private static String normalise(String c) {
+        return c == null || c.isBlank() ? null : c.strip().toLowerCase(java.util.Locale.ROOT);
+    }
+
     public String getName() { return name; }
+    public String getColorPrimary() { return colorPrimary; }
+    public String getColorSecondary() { return colorSecondary; }
     public String getArea() { return area; }
     public boolean isActive() { return active; }
 }

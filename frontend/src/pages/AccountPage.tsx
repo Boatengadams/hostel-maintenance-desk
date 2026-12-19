@@ -54,7 +54,7 @@ export function AccountPage() {
     <>
       <PageHeader title="Profile" description={user?.email} />
       {can("tickets:report") && !can("tickets:manage") && (
-        <Link to="/room" className="lift press mb-6 flex items-center justify-between rounded-card border border-line bg-surface p-4 shadow-card hover:border-accent/50">
+        <Link to="/room" className="surface-card lift press mb-6 flex items-center justify-between rounded-card border border-line bg-surface p-4 shadow-card hover:border-accent/50">
           <span>
             <span className="block font-semibold">Your room</span>
             <span className="text-sm text-ink-muted">Moved? Update your hostel, room or phone.</span>

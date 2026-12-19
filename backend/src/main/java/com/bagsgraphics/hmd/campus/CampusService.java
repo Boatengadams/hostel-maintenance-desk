@@ -40,8 +40,10 @@ public class CampusService {
     }
 
     // ---------- DTOs ----------
-    public record HostelDto(UUID id, String name, String area, boolean active) {
-        static HostelDto from(Hostel h) { return new HostelDto(h.getId(), h.getName(), h.getArea(), h.isActive()); }
+    public record HostelDto(UUID id, String name, String area, boolean active, String colorPrimary, String colorSecondary) {
+        static HostelDto from(Hostel h) {
+            return new HostelDto(h.getId(), h.getName(), h.getArea(), h.isActive(), h.getColorPrimary(), h.getColorSecondary());
+        }
     }
 
     public record RoomDto(UUID id, UUID hostelId, String hostelName, String block, String roomNo, int capacity, boolean active) {
@@ -61,7 +63,9 @@ public class CampusService {
         static SlaDto from(PrioritySla s) { return new SlaDto(s.getPriority(), s.getHours(), s.keywordList()); }
     }
 
-    public record HostelRequest(@NotBlank @Size(max = 80) String name, @Size(max = 120) String area, boolean active) {}
+    public record HostelRequest(@NotBlank @Size(max = 80) String name, @Size(max = 120) String area, boolean active,
+                                @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "use a colour like #f5c400") String colorPrimary,
+                                @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "use a colour like #111111") String colorSecondary) {}
 
     public record RoomRequest(@NotBlank @Size(max = 20) @Pattern(regexp = "[A-Za-z0-9-]+") String block,
                               @NotBlank @Size(max = 20) @Pattern(regexp = "[A-Za-z0-9-]+") String roomNo,
@@ -143,7 +147,9 @@ public class CampusService {
         if (hostels.existsByNameIgnoreCase(req.name().strip())) {
             throw ApiException.conflict("hostel_exists", "A hostel with this name already exists.");
         }
-        Hostel h = hostels.save(new Hostel(req.name(), req.area()));
+        Hostel h = new Hostel(req.name(), req.area());
+        h.setColours(req.colorPrimary(), req.colorSecondary());
+        h = hostels.save(h);
         audit.record("HOSTEL_CREATED", "hostel", h.getId().toString(), h.getName());
         return HostelDto.from(h);
     }
@@ -155,6 +161,7 @@ public class CampusService {
             throw ApiException.conflict("hostel_exists", "A hostel with this name already exists.");
         }
         h.update(req.name(), req.area(), req.active());
+        h.setColours(req.colorPrimary(), req.colorSecondary());
         audit.record("HOSTEL_UPDATED", "hostel", id.toString(), "active=" + req.active());
         return HostelDto.from(h);
     }

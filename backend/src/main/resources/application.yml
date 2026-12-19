@@ -13,6 +13,9 @@ spring:
     enabled: true
     # Add ,classpath:db/demo to load invented demo hostels and rooms (never in production).
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
+    # Demo migrations are numbered 1000+, so a database with demo data has already "passed" every later core
+    # migration (V5, V6 …). Out-of-order lets those still apply. Production never loads db/demo, so it is unaffected.
+    out-of-order: true
   servlet:
     multipart:
       max-file-size: ${UPLOAD_MAX_SIZE:5MB}

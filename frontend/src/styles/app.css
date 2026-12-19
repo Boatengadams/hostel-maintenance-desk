@@ -154,14 +154,14 @@
 }
 /* Heavier, dark glass for structural chrome over content (tab bar): navy tint, bright top edge. */
 @utility glass-navy {
-  background: linear-gradient(180deg, rgb(38 45 92 / 0.86), rgb(21 26 61 / 0.9));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-brand-2) 86%, transparent), color-mix(in srgb, var(--color-brand) 90%, transparent));
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.18),
-    inset 0 -8px 16px -10px rgb(255 138 156 / 0.25),
-    0 14px 34px -14px rgb(21 26 61 / 0.55);
+    inset 0 -8px 16px -10px color-mix(in srgb, var(--color-accent-bright) 30%, transparent),
+    0 14px 34px -14px color-mix(in srgb, var(--color-brand) 60%, transparent);
 }
 /* Liquid highlight for the main pill buttons: light catching the top edge, a soft glow inside the bottom,
    and a shadow tinted with the button's own colour. Text sits on the solid colour, so contrast is unchanged. */
@@ -268,6 +268,51 @@
     border-color 250ms ease;
 }
 
+/* ===================== Student portal: hall colours + glass cards =====================
+ * A soft wash of the student's hall colours sits behind the page; cards are frosted glass over it (the blur needs
+ * something behind it to read as glass). Cards keep at least 72% of the card colour, so text contrast holds.
+ */
+.hall-wash {
+  background:
+    radial-gradient(42rem 30rem at 100% -5%, color-mix(in srgb, var(--hall-1, var(--color-accent)) 26%, transparent), transparent 70%),
+    radial-gradient(38rem 32rem at -10% 55%, color-mix(in srgb, var(--hall-2, var(--color-brand)) 16%, transparent), transparent 70%),
+    radial-gradient(30rem 24rem at 80% 100%, color-mix(in srgb, var(--hall-1, var(--color-accent)) 14%, transparent), transparent 70%);
+}
+[data-portal="student"] .surface-card {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-surface) 84%, transparent), color-mix(in srgb, var(--color-surface) 72%, transparent));
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border-color: rgb(255 255 255 / 0.7);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 0 0 0 1px rgb(255 255 255 / 0.15),
+    0 14px 34px -20px color-mix(in srgb, var(--color-brand) 55%, transparent);
+}
+[data-portal="student"] .surface-card > header {
+  border-color: color-mix(in srgb, var(--color-line) 70%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  [data-portal="student"] .surface-card {
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 14px 34px -20px rgb(0 0 0 / 0.7);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-portal="student"] .surface-card {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-portal="student"] .surface-card {
+    background: var(--color-surface);
+    border-color: var(--color-line-strong);
+  }
+}
+
 /* ===================== Sign-in screens =====================
  * Light glass that stays light in both colour modes (it floats over the same dusk scene either way). */
 .glass-pill {
@@ -355,7 +400,7 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.4),
     inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    inset 0 -6px 12px -8px rgb(255 138 156 / 0.5),
+    inset 0 -6px 12px -8px color-mix(in srgb, var(--color-accent-bright) 55%, transparent),
     0 8px 18px -10px rgb(0 0 0 / 0.55);
 }
 

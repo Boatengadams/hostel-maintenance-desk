@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../../lib/api";
+import { hallTheme } from "../../lib/hallTheme";
 import { priorityLabel, type Category, type Hostel, type Priority, type Room } from "../../lib/hmd";
 import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, Input, PageHeader, PillTabs, Select, SkeletonRows, Table, Td, THead, Th, Tr, useToast } from "../../ui";
 
@@ -69,7 +70,16 @@ function Hostels() {
                   onClick={() => setSelected(h.id)}
                   className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm ${h.id === hostelId ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
                 >
-                  {h.name} {!h.active && <Badge>Closed</Badge>}
+                  <span className="flex items-center gap-2">
+                    {h.colorPrimary && (
+                      <span aria-hidden="true" className="flex">
+                        <span className="size-3 rounded-full ring-1 ring-black/10" style={{ background: h.colorPrimary }} />
+                        {h.colorSecondary && <span className="-ml-1 size-3 rounded-full ring-1 ring-black/10" style={{ background: h.colorSecondary }} />}
+                      </span>
+                    )}
+                    {h.name}
+                  </span>
+                  {!h.active && <Badge>Closed</Badge>}
                 </button>
               </li>
             ))}
@@ -88,8 +98,67 @@ function Hostels() {
           </Button>
         </form>
       </Card>
-      {hostelId && <Rooms hostelId={hostelId} />}
+      {hostelId && (
+        <div className="flex flex-col gap-4">
+          {hostels.data?.find((h) => h.id === hostelId) && <HallColours key={hostelId} hall={hostels.data.find((h) => h.id === hostelId)!} />}
+          <Rooms hostelId={hostelId} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Each hall's own colours: students in that hall see the app in them. Readable shades are derived automatically. */
+function HallColours({ hall }: { hall: Hostel }) {
+  const [on, setOn] = useState(!!hall.colorPrimary);
+  const [primary, setPrimary] = useState(hall.colorPrimary ?? "#151a3d");
+  const [secondary, setSecondary] = useState(hall.colorSecondary ?? "");
+  const save = useSave(
+    () =>
+      api(`/api/admin/hostels/${hall.id}`, {
+        method: "PUT",
+        body: { name: hall.name, area: hall.area, active: hall.active, colorPrimary: on ? primary : null, colorSecondary: on && secondary ? secondary : null },
+      }),
+    [["admin", "hostels"], ["hostels"]],
+    "Hall colours saved.",
+  );
+  const t = hallTheme(primary, secondary || null).light;
+  return (
+    <Card title={`${hall.name} colours`}>
+      <p className="mb-4 text-sm text-ink-muted">Students in this hall see the app in its colours. Shades are adjusted automatically so text stays readable.</p>
+      <Checkbox label="Use the house colours (navy and coral) instead" checked={!on} onChange={(e) => setOn(!e.target.checked)} />
+      {on && (
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <Field label="Main colour">{(a) => <input {...a} type="color" value={primary} onChange={(e) => setPrimary(e.target.value)} className="h-11 w-20 cursor-pointer rounded-control border border-line-strong bg-surface p-1" />}</Field>
+          <Field label="Second colour (optional)">
+            {(a) => (
+              <span className="flex items-center gap-2">
+                <input {...a} type="color" value={secondary || "#ffffff"} onChange={(e) => setSecondary(e.target.value)} className="h-11 w-20 cursor-pointer rounded-control border border-line-strong bg-surface p-1" />
+                {secondary && (
+                  <Button variant="ghost" size="sm" onClick={() => setSecondary("")}>
+                    Remove
+                  </Button>
+                )}
+              </span>
+            )}
+          </Field>
+          {/* Preview: the header band, a highlight on it, and a button, as the students will see them */}
+          <div aria-label="Preview" className="flex items-center gap-3 rounded-full py-2 pl-4 pr-2" style={{ background: t["--color-brand"] }}>
+            <span className="text-sm font-bold text-white">
+              Hostel <span style={{ color: t["--color-accent-bright"] }}>Maintenance</span> Desk
+            </span>
+            <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: t["--color-accent"], color: t["--color-on-accent"] }}>
+              Report
+            </span>
+          </div>
+        </div>
+      )}
+      <div className="mt-4">
+        <Button loading={save.isPending} onClick={() => save.mutate(undefined)}>
+          Save colours
+        </Button>
+      </div>
+    </Card>
   );
 }
 

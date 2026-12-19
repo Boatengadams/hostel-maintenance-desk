@@ -6,6 +6,7 @@ import { useLiveUpdates } from "../lib/live";
 import { useRef, useState } from "react";
 import { Dialog, HmMark, Icon, cn, useSlidingIndicator } from "../ui";
 import { appName, nav } from "./nav";
+import { useHallTheme } from "../lib/useHallTheme";
 import { Wave } from "./Wave";
 
 function Wordmark() {
@@ -26,6 +27,9 @@ export function AppShell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useLiveUpdates(!!user);
+  // Students: the app in their hall's colours, with glass cards over a soft wash of those colours.
+  const student = can("tickets:report") && !can("tickets:manage");
+  const hall = useHallTheme(student);
 
   const unread = useQuery({
     queryKey: ["notifications", "unread-count"],
@@ -52,7 +56,7 @@ export function AppShell() {
   };
 
   return (
-    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[16rem_1fr] lg:bg-brand">
+    <div data-portal={student ? "student" : undefined} data-hall={hall?.name} className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[16rem_1fr] lg:bg-brand">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
@@ -100,7 +104,8 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col bg-canvas pb-28 lg:my-2 lg:mr-2 lg:min-h-[calc(100dvh-1rem)] lg:rounded-[var(--radius-sweep)] lg:pb-0">
+      <div className="relative isolate flex min-w-0 flex-col bg-canvas pb-28 lg:my-2 lg:mr-2 lg:min-h-[calc(100dvh-1rem)] lg:overflow-hidden lg:rounded-[var(--radius-sweep)] lg:pb-0">
+        {student && <div aria-hidden="true" className="hall-wash pointer-events-none absolute inset-0 -z-10" />}
         <header className="lg:hidden">
           <div className="flex h-14 items-center bg-brand px-4 pt-1">
             <Wordmark />

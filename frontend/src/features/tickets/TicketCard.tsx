@@ -6,7 +6,7 @@ import { PriorityBadge, StatusBadge } from "./badges";
 
 export function TicketCard({ t, href, showRoom = false }: { t: TicketSummary; href: string; showRoom?: boolean }) {
   return (
-    <Link to={href} className="lift press block rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-accent/50">
+    <Link to={href} className="surface-card lift press block rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-accent/50">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-xs text-ink-subtle">{t.number}</p>

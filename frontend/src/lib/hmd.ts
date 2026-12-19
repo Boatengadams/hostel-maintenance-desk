@@ -98,6 +98,9 @@ export interface Hostel {
   name: string;
   area: string | null;
   active: boolean;
+  /** The hall's own colours as #rrggbb, set by admins; null = the house theme. */
+  colorPrimary?: string | null;
+  colorSecondary?: string | null;
 }
 
 export interface Room {

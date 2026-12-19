@@ -17,7 +17,7 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 
 export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-card border border-dashed border-line-strong bg-surface px-6 py-10">
+    <div className="surface-card flex flex-col items-start gap-2 rounded-card border border-dashed border-line-strong bg-surface px-6 py-10">
       <p className="font-medium text-ink">{title}</p>
       {description && <p className="max-w-prose text-sm text-ink-muted">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
@@ -54,7 +54,7 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
 
 export function Card({ title, actions, children, className }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-card border border-line bg-surface shadow-card", className)}>
+    <section className={cn("surface-card rounded-card border border-line bg-surface shadow-card", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
           {title && <h2 className="text-sm font-semibold">{title}</h2>}

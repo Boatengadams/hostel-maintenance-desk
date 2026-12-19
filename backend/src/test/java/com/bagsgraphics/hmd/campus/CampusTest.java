@@ -85,4 +85,33 @@ class CampusTest extends IntegrationTest {
         org.assertj.core.api.Assertions.assertThat(campus.priorityKeywords().get(Priority.EMERGENCY)).contains("sparks");
         org.assertj.core.api.Assertions.assertThat(campus.categoryKeywords()).isNotEmpty();
     }
+
+    @Test
+    void hallsCarryTheirOwnColours() throws Exception {
+        String t = token(newResident(HALL_A, "A02").getEmail(), PASSWORD);
+        // Demo: University Hall is yellow and black; a hall without colours has none.
+        mvc.perform(get("/api/hostels").header("Authorization", bearer(t))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.name=='University Hall')].colorPrimary").value("#f5c400"))
+                .andExpect(jsonPath("$[?(@.name=='University Hall')].colorSecondary").value("#111111"))
+                .andExpect(jsonPath("$[?(@.name=='Republic Hall')].colorPrimary").value(org.hamcrest.Matchers.contains((Object) null)));
+
+        String a = adminToken();
+        String name = "Colour Hall " + UUID.randomUUID().toString().substring(0, 6);
+        String id = JsonPath.read(mvc.perform(post("/api/admin/hostels").header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"active\":true,\"colorPrimary\":\"#7B1E3A\",\"colorSecondary\":\"#FFFFFF\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.colorPrimary").value("#7b1e3a"))
+                .andExpect(jsonPath("$.colorSecondary").value("#ffffff"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        // Not a colour: refused at the field.
+        mvc.perform(put("/api/admin/hostels/" + id).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"active\":true,\"colorPrimary\":\"red; background:url(x)\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.colorPrimary").exists());
+        // Clearing the main colour clears both (no second colour on its own).
+        mvc.perform(put("/api/admin/hostels/" + id).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"active\":true,\"colorSecondary\":\"#ffffff\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.colorPrimary").doesNotExist())
+                .andExpect(jsonPath("$.colorSecondary").doesNotExist());
+    }
 }
