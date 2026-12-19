@@ -175,22 +175,27 @@ public class TicketService {
     static Set<String> words(String text) {
         Set<String> out = new HashSet<>();
         for (String w : (text == null ? "" : text.toLowerCase(java.util.Locale.ROOT)).split("[^a-z0-9]+")) {
-            if (w.length() >= 3 && !STOP.contains(w)) out.add(w.endsWith("s") && w.length() > 4 ? w.substring(0, w.length() - 1) : w);
+            if (w.length() >= 3 && !STOP.contains(w)) out.add(w.endsWith("s") && !w.endsWith("ss") && w.length() > 3 ? w.substring(0, w.length() - 1) : w);
         }
         return out;
     }
 
+    static final int SIMILAR_CHECKS_PER_HOUR = 60;
+    private final Map<UUID, java.util.Deque<Instant>> similarChecks = new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
      * "Same fault nearby?" from what the student is typing: open reports in their block from the last week that look
-     * like the same problem. Same trade (by the trade keywords) counts 2, each shared significant word 1; 3+ to show.
-     * Only the trade or fault name of the other report is shown, never its words.
+     * like the same problem. Privacy (security review): matching uses only a fixed maintenance vocabulary (the trades'
+     * and fault list's search words), never other words a student wrote, never the spot; the trade must match; and each
+     * student gets {@value #SIMILAR_CHECKS_PER_HOUR} checks an hour. Only the other report's trade is shown.
      */
     @Transactional(readOnly = true)
     public List<SimilarTicket> similarByText(String text) {
         UUID me = CurrentUser.requireId();
         Resident resident = people.resident(me).orElse(null);
         Set<String> typed = words(text);
-        if (resident == null || typed.isEmpty()) {
+        typed.retainAll(vocabulary());
+        if (resident == null || typed.isEmpty() || !allowSimilarCheck(me)) {
             return List.of();
         }
         Room room = resident.getRoom();
@@ -211,16 +216,42 @@ public class TicketService {
                 order by t.created_at desc limit 50
                 """, UUID.class, room.getHostel().getId(), room.getBlock(), me,
                 java.sql.Timestamp.from(Instant.now().minus(SIMILAR_WITHIN)));
+        if (typedTrade == null) {
+            return List.of();
+        }
         UUID trade = typedTrade;
         record Scored(Ticket t, int score) {}
-        return tickets.findAllById(ids).stream().map(t -> {
-            Set<String> shared = new HashSet<>(words(t.getDescription() + " " + t.getSpot()));
+        return tickets.findAllById(ids).stream().filter(t -> trade.equals(t.getCategoryId())).map(t -> {
+            Set<String> shared = words(t.getDescription()); // maintenance words only: typed was narrowed to the vocabulary
             shared.retainAll(typed);
-            int score = shared.size() + (trade != null && trade.equals(t.getCategoryId()) ? 2 : 0);
-            return new Scored(t, score);
-        }).filter(s -> s.score() >= 3)
+            return new Scored(t, shared.size());
+        }).filter(s -> s.score() >= 1)
                 .sorted(java.util.Comparator.comparingInt(Scored::score).reversed().thenComparing(s -> s.t().getCreatedAt(), java.util.Comparator.reverseOrder()))
                 .limit(3).map(s -> similarOf(s.t(), me)).toList();
+    }
+
+    /** Maintenance words only: the trades' keywords and the fault list's search words, split into single words. */
+    private Set<String> vocabulary() {
+        Set<String> v = new HashSet<>();
+        campus.categoryKeywords().values().forEach(ks -> ks.forEach(k -> v.addAll(words(k))));
+        faults.list(null, false).forEach(f -> {
+            v.addAll(words(f.name()));
+            f.keywords().forEach(k -> v.addAll(words(k)));
+        });
+        return v;
+    }
+
+    private boolean allowSimilarCheck(UUID user) {
+        java.util.Deque<Instant> d = similarChecks.computeIfAbsent(user, k -> new java.util.ArrayDeque<>());
+        synchronized (d) {
+            Instant cutoff = Instant.now().minus(Duration.ofHours(1));
+            while (!d.isEmpty() && d.peekFirst().isBefore(cutoff)) d.pollFirst();
+            if (d.size() >= SIMILAR_CHECKS_PER_HOUR) {
+                return false;
+            }
+            d.addLast(Instant.now());
+            return true;
+        }
     }
 
     /** "Me too": the student has the same fault as an open report in their block; no duplicate ticket. */

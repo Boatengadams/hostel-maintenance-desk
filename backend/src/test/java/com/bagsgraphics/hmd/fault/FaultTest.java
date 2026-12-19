@@ -171,13 +171,16 @@ class FaultTest extends IntegrationTest {
         String neighbour = token(newResident(HALL_B, "B04").getEmail(), PASSWORD);
         String otherBlock = token(newResident(HALL_B, "C07").getEmail(), PASSWORD);
         String id = JsonPath.read(mvc.perform(post("/api/tickets").header("Authorization", bearer(reporter)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"description\":\"No water in the bathroom taps since morning\",\"spot\":\"Bathroom\",\"preferredWindows\":[%s]}".formatted(window())))
+                        .content("{\"description\":\"No water in the bathroom taps since Kofi left\",\"spot\":\"Bathroom\",\"preferredWindows\":[%s]}".formatted(window())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
         awaitTriage(id); // the report's trade (Plumbing) is set by triage
 
         mvc.perform(get("/api/tickets/similar").param("text", "There is no water coming from our taps").header("Authorization", bearer(neighbour)))
                 .andExpect(jsonPath("$[0].id").value(id))
                 .andExpect(jsonPath("$[0].fault").value("Plumbing fault")); // the trade only, never the other student's words
+        // Words outside the maintenance vocabulary (a name, a place) can't be used to probe what someone wrote.
+        mvc.perform(get("/api/tickets/similar").param("text", "Kofi left bathroom since").header("Authorization", bearer(neighbour)))
+                .andExpect(jsonPath("$.length()").value(0));
         // Unrelated words don't match; another block never sees it.
         mvc.perform(get("/api/tickets/similar").param("text", "The wardrobe door hinge is broken").header("Authorization", bearer(neighbour)))
                 .andExpect(jsonPath("$[?(@.id=='" + id + "')]").isEmpty());
