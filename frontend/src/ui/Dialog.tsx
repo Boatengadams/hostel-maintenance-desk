@@ -1,7 +1,18 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { cn } from "./cn";
+import { useSheetDrag } from "./useSheetDrag";
+
+const PHONE = "(max-width: 639px)";
+function subscribe(cb: () => void) {
+  const m = window.matchMedia?.(PHONE);
+  m?.addEventListener("change", cb);
+  return () => m?.removeEventListener("change", cb);
+}
+const isPhone = () => window.matchMedia?.(PHONE).matches ?? false;
 
 /**
- * Modal built on the native <dialog>: focus trapping, Esc to close and the backdrop come from the browser.
+ * Modal on the native <dialog> (focus trap, Esc and scrim from the browser).
+ * On phones it becomes a bottom sheet within thumb reach that can be dragged down to dismiss.
  */
 export function Dialog({
   open,
@@ -21,6 +32,8 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descId = useId();
+  const phone = useSyncExternalStore(subscribe, isPhone, () => false);
+  const drag = useSheetDrag(onClose, phone);
 
   useEffect(() => {
     const el = ref.current;
@@ -31,18 +44,29 @@ export function Dialog({
 
   return (
     <dialog
-      ref={ref}
+      ref={(el) => {
+        ref.current = el;
+        drag.attach(el);
+      }}
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose(); // tap on the scrim closes
+      }}
+      className={cn(
+        "border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]",
+        "m-auto w-[min(32rem,calc(100vw-2rem))] rounded-card",
+        "max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:rounded-t-[1.5rem]",
+      )}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
-          <header className="border-b border-line px-5 py-4">
+          <header className="touch-none border-b border-line px-5 pb-4 pt-3 sm:pt-4" {...drag.handlers}>
+            <span aria-hidden="true" className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-line-strong sm:hidden" />
             <h2 id={titleId} className="text-base font-semibold">
               {title}
             </h2>
@@ -53,7 +77,7 @@ export function Dialog({
             )}
           </header>
           <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
+          {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</footer>}
         </div>
       )}
     </dialog>

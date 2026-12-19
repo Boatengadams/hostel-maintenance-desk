@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
@@ -22,6 +22,7 @@ function Wordmark() {
 export function AppShell() {
   const { user, can, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   useLiveUpdates(!!user);
 
   const unread = useQuery({
@@ -78,11 +79,11 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-col pb-20 lg:pb-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur lg:hidden">
+      <div className="flex min-w-0 flex-col pb-28 lg:pb-0">
+        <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between border-x-0 border-t-0 px-4 lg:hidden">
           <Wordmark />
         </header>
-        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main id="main" key={pathname} className="page-enter mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           <Outlet />
         </main>
         <footer className="hidden border-t border-line px-6 py-4 text-xs text-ink-subtle lg:block">
@@ -90,19 +91,19 @@ export function AppShell() {
         </footer>
       </div>
 
-      <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface lg:hidden">
-        <ul className="mx-auto flex max-w-md justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Tabs" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 lg:hidden">
+        <ul className="glass mx-auto flex max-w-md justify-around rounded-full px-2">
           {tabs.map((t) => (
             <li key={t.to} className="flex-1">
               <NavLink
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold", isActive ? "text-accent" : "text-ink-subtle")
+                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-transform duration-100 active:scale-90", isActive ? "text-accent" : "text-ink-muted")
                 }
               >
                 {t.to === "/report" ? (
-                  <span className="-mt-5 grid size-12 place-items-center rounded-full bg-accent text-on-accent shadow-pop">
+                  <span className="-mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent shadow-pop ring-4 ring-canvas">
                     <Icon name="plus" className="size-6" />
                   </span>
                 ) : (

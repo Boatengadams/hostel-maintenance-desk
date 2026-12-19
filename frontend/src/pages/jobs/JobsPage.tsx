@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../../lib/api";
+import { haptic } from "../../lib/haptics";
 import { formatPhone, formatWindow, todayISO, ZONE, type Priority, type TicketStatus } from "../../lib/hmd";
 import { PriorityBadge, StatusBadge } from "../../features/tickets/badges";
 import { Button, Dialog, EmptyState, ErrorState, Field, Icon, PageHeader, PillTabs, SkeletonRows, Textarea, useToast } from "../../ui";
@@ -71,6 +72,7 @@ function JobCard({ job }: { job: Job }) {
   const act = useMutation({
     mutationFn: (p: { action: Action; note?: string }) => api(`/api/jobs/${job.bookingId}/status`, { method: "POST", body: p }),
     onSuccess: () => {
+      haptic("press");
       setAsking(null);
       setNote("");
       void qc.invalidateQueries({ queryKey: ["jobs"] });

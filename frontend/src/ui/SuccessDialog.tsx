@@ -1,15 +1,19 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { haptic } from "../lib/haptics";
 import { Dialog } from "./Dialog";
 
 /** The "done" moment after an important action: big check, one line, one main next step. */
 export function SuccessDialog({ open, title, children, action, onClose }: { open: boolean; title: string; children?: ReactNode; action: ReactNode; onClose: () => void }) {
+  useEffect(() => {
+    if (open) haptic("success");
+  }, [open]);
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       <div className="flex flex-col items-center gap-4 py-2 text-center">
-        <span className="grid size-20 place-items-center rounded-full bg-accent-soft">
+        <span className="pop-in grid size-20 place-items-center rounded-full bg-accent-soft">
           <span className="grid size-14 place-items-center rounded-full bg-accent text-on-accent">
             <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path className="check-draw" d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
         </span>

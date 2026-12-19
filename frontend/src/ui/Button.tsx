@@ -31,7 +31,7 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors active:scale-[0.98]",
+        "inline-flex select-none items-center justify-center gap-2 rounded-full font-semibold transition-[transform,background-color,border-color,color] duration-100 ease-out active:scale-[0.97]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         variants[variant],
         sizes[size],

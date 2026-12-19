@@ -8,6 +8,7 @@ import { api, errorMessage } from "../../lib/api";
 import { applyServerErrors } from "../../lib/forms";
 import { hourOn, todayISO, ZONE, type TicketDetail } from "../../lib/hmd";
 import { shrinkPhoto } from "../../lib/image";
+import { haptic } from "../../lib/haptics";
 import { Button, Field, Icon, Input, PageHeader, SuccessDialog, Textarea, cn } from "../../ui";
 
 const schema = z.object({
@@ -48,6 +49,7 @@ export function ReportPage() {
   const [now] = useState(() => Date.now());
 
   const toggleTime = (iso: string) => {
+    haptic("tick");
     setTimes((ts) => (ts.includes(iso) ? ts.filter((t) => t !== iso) : ts.length >= MAX_TIMES ? ts : [...ts, iso].sort()));
   };
 
