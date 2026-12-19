@@ -47,8 +47,9 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<SkeletonRows rows={4} />}>
     <Routes>
-      <Route element={<GuestOnly />}>
-        <Route element={<AuthLayout />}>
+      {/* The brand panel paints at once; only the form waits for the "already signed in?" check. */}
+      <Route element={<AuthLayout />}>
+        <Route element={<GuestOnly />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
