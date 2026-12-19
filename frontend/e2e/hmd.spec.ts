@@ -63,14 +63,8 @@ test("a fault goes from report to booking to fix to rating", async ({ browser, r
   // Student, on a phone: report the demo fault from the brief.
   const student = await signIn(browser, people.student, { width: 360, height: 780 });
   await student.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "Report" }).click();
-  // Step by step: find the fault by an everyday word, pick it, say where, skip photos, pick a time.
-  await student.getByLabel("Search faults").fill("sparks");
-  await student.getByRole("button", { name: /Sparks or burning smell from a socket/ }).click();
-  await student.getByRole("button", { name: "Next" }).click();
+  await student.getByLabel("Describe the fault").fill("Sparks from the socket beside my bed");
   await student.getByLabel("Where in the room?").fill("Socket beside the bed");
-  await student.getByLabel("More details (optional)").fill("Sparks from the socket beside my bed");
-  await student.getByRole("button", { name: "Next" }).click();
-  await student.getByRole("button", { name: "Next" }).click(); // photos are optional
   await student.getByRole("button", { name: "Tomorrow" }).click();
   await student.getByRole("button", { name: "10:00–12:00" }).click();
   await student.getByRole("button", { name: "Send report" }).click();

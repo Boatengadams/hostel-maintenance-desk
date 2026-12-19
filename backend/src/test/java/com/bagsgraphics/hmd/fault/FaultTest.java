@@ -166,6 +166,29 @@ class FaultTest extends IntegrationTest {
     }
 
     @Test
+    void typedWordsFindTheSameProblemInTheBlock() throws Exception {
+        String reporter = token(newResident(HALL_B, "B03").getEmail(), PASSWORD);
+        String neighbour = token(newResident(HALL_B, "B04").getEmail(), PASSWORD);
+        String otherBlock = token(newResident(HALL_B, "C07").getEmail(), PASSWORD);
+        String id = JsonPath.read(mvc.perform(post("/api/tickets").header("Authorization", bearer(reporter)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"No water in the bathroom taps since morning\",\"spot\":\"Bathroom\",\"preferredWindows\":[%s]}".formatted(window())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        awaitTriage(id); // the report's trade (Plumbing) is set by triage
+
+        mvc.perform(get("/api/tickets/similar").param("text", "There is no water coming from our taps").header("Authorization", bearer(neighbour)))
+                .andExpect(jsonPath("$[0].id").value(id))
+                .andExpect(jsonPath("$[0].fault").value("Plumbing fault")); // the trade only, never the other student's words
+        // Unrelated words don't match; another block never sees it.
+        mvc.perform(get("/api/tickets/similar").param("text", "The wardrobe door hinge is broken").header("Authorization", bearer(neighbour)))
+                .andExpect(jsonPath("$[?(@.id=='" + id + "')]").isEmpty());
+        mvc.perform(get("/api/tickets/similar").param("text", "There is no water coming from our taps").header("Authorization", bearer(otherBlock)))
+                .andExpect(jsonPath("$[?(@.id=='" + id + "')]").isEmpty());
+        // "Me too" works on reports without a picked fault.
+        mvc.perform(post("/api/tickets/" + id + "/me-too").header("Authorization", bearer(neighbour)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.meToo").value(1));
+    }
+
+    @Test
     void staffSeeTheRoomsHistoryStudentsDoNot() throws Exception {
         var student = newResident(HALL_B, "C05");
         String t = token(student.getEmail(), PASSWORD);

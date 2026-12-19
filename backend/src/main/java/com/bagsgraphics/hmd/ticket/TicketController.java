@@ -55,8 +55,9 @@ public class TicketController {
 
     @GetMapping("/api/tickets/similar")
     @PreAuthorize("hasAuthority('tickets:report')")
-    public java.util.List<SimilarTicket> similar(@RequestParam UUID faultTypeId) {
-        return tickets.similar(faultTypeId);
+    public java.util.List<SimilarTicket> similar(@RequestParam(required = false) UUID faultTypeId,
+                                                 @RequestParam(required = false) @jakarta.validation.constraints.Size(max = 1000) String text) {
+        return faultTypeId != null ? tickets.similar(faultTypeId) : tickets.similarByText(text);
     }
 
     @PostMapping("/api/tickets/{id}/me-too")

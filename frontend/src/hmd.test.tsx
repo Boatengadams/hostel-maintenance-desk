@@ -91,19 +91,37 @@ describe("student", () => {
     expect(await screen.findByText("Something broken?")).toBeInTheDocument();
   });
 
-  const faultList = [
-    { id: "f1", name: "Socket not working", categoryId: "c1", category: "Electrical", defaultPriority: "MEDIUM", keywords: ["dead socket"], icon: "plug", photoUrl: null, photoCredit: null, sortOrder: 10, active: true, recentInHall: 3 },
-    { id: "f2", name: "No water in the taps", categoryId: "c2", category: "Plumbing", defaultPriority: "HIGH", keywords: ["no water", "dry tap"], icon: "dropSlash", photoUrl: null, photoCredit: null, sortOrder: 20, active: true, recentInHall: 0 },
-  ];
-  const similarNoWater = { id: "t9", number: "HMD-0009", fault: "No water in the taps", block: "A", createdAt: "2026-12-18T08:00:00Z", meToo: 2, mine: false };
+  const similarNoWater = { id: "t9", number: "HMD-0009", fault: "Plumbing fault", block: "A", createdAt: "2026-12-18T08:00:00Z", meToo: 2, mine: false };
   const reportHandlers = () => [
     http.get("*/api/residents/me", () => HttpResponse.json({ room, phone: "+233241234567", noticeAcceptedAt: "2026-12-17T00:00:00Z" })),
-    http.get("*/api/faults", () => HttpResponse.json(faultList)),
-    http.get("*/api/tickets/similar", ({ request }) => HttpResponse.json(new URL(request.url).searchParams.get("faultTypeId") === "f2" ? [similarNoWater] : [])),
+    http.get("*/api/tickets/similar", ({ request }) => HttpResponse.json((new URL(request.url).searchParams.get("text") ?? "").includes("water") ? [similarNoWater] : [])),
   ];
 
-  it("reports two faults step by step: pick, details, photos, times", async () => {
-    let sent: { items: { faultTypeId: string | null; spot: string; description: string }[]; preferredWindows: unknown[] } | null = null;
+  it("must pick a time before sending a report", async () => {
+    let sent: { items: { description: string; spot: string; photoFileIds: string[] }[]; preferredWindows: unknown[] } | null = null;
+    server.use(
+      ...reportHandlers(),
+      http.post("*/api/tickets/batch", async ({ request }) => {
+        sent = (await request.json()) as typeof sent;
+        return HttpResponse.json([{ ...ticket, status: "OPEN" }], { status: 201 });
+      }),
+    );
+    renderApp("/report", student);
+    await userEvent.type(await screen.findByLabelText("Describe the fault"), "Sparks from the socket beside my bed");
+    await userEvent.type(screen.getByLabelText("Where in the room?"), "Socket beside the bed");
+    expect(screen.getByLabelText("Add photos of the fault")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Pick at least one time");
+    await userEvent.click(screen.getByRole("button", { name: "10:00–12:00" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(await screen.findByText("HMD-0042")).toBeInTheDocument();
+    expect(sent!.items).toHaveLength(1);
+    expect(sent!.items[0]).toMatchObject({ description: "Sparks from the socket beside my bed", spot: "Socket beside the bed", photoFileIds: [] });
+    expect(sent!.preferredWindows).toHaveLength(1);
+  });
+
+  it("adds another fault to the same report; each needs a description", async () => {
+    let sent: { items: unknown[] } | null = null;
     server.use(
       ...reportHandlers(),
       http.post("*/api/tickets/batch", async ({ request }) => {
@@ -112,38 +130,20 @@ describe("student", () => {
       }),
     );
     renderApp("/report", student);
-    // "Common in your hall" shows the socket fault; everyday words find the water fault.
-    expect(await screen.findByText("Common in your hall lately")).toBeInTheDocument();
-    await userEvent.click(screen.getAllByRole("button", { name: /Socket not working/ })[0]!);
-    await userEvent.type(screen.getByLabelText("Search faults"), "dry tap");
-    await userEvent.click(screen.getByRole("button", { name: /No water in the taps/ }));
-    expect(screen.getByText("2 picked")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-
-    // Details: where is required; the same fault nearby is pointed out.
-    expect(await screen.findByText(/Someone in Block A reported this/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Fill in the highlighted fields");
-    const where = screen.getAllByLabelText("Where in the room?");
-    await userEvent.type(where[0]!, "Socket beside the bed");
-    await userEvent.type(where[1]!, "Bathroom");
-    await userEvent.type(screen.getAllByLabelText("More details (optional)")[0]!, "and now it smells of smoke");
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    // Photos are optional.
-    expect(await screen.findByRole("heading", { name: /Add photos/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    // Times: required.
-    await userEvent.click(await screen.findByRole("button", { name: "Send 2 reports" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Pick at least one time");
+    await userEvent.type(await screen.findByLabelText("Describe the fault"), "Sparks from the socket beside my bed");
+    await userEvent.type(screen.getByLabelText("Where in the room?"), "Socket");
+    await userEvent.click(screen.getByRole("button", { name: "Add another fault" }));
     await userEvent.click(screen.getByRole("button", { name: "10:00–12:00" }));
     await userEvent.click(screen.getByRole("button", { name: "Send 2 reports" }));
+    expect(await screen.findByText("Describe the fault in a few words (at least 10 characters)")).toBeInTheDocument();
+    await userEvent.type(screen.getAllByLabelText("Describe the fault")[1]!, "The wardrobe door hinge is broken");
+    await userEvent.type(screen.getAllByLabelText("Where in the room?")[1]!, "Wardrobe");
+    await userEvent.click(screen.getByRole("button", { name: "Send 2 reports" }));
     expect(await screen.findByText("HMD-0043")).toBeInTheDocument();
-    expect(sent!.items.map((i) => i.faultTypeId)).toEqual(["f1", "f2"]);
-    expect(sent!.items[0]).toMatchObject({ spot: "Socket beside the bed", description: "and now it smells of smoke" });
-    expect(sent!.preferredWindows).toHaveLength(1);
+    expect(sent!.items).toHaveLength(2);
   });
 
-  it("joins an open report with 'Me too' instead of sending a duplicate", async () => {
+  it("offers 'Me too' when someone in the block reported the same problem", async () => {
     let joined = false;
     server.use(
       ...reportHandlers(),
@@ -153,24 +153,11 @@ describe("student", () => {
       }),
     );
     renderApp("/report", student);
-    await userEvent.click(await screen.findByRole("button", { name: /No water in the taps/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Me too, it's the same" }));
+    await userEvent.type(await screen.findByLabelText("Describe the fault"), "There is no water in the taps");
+    await userEvent.click(await screen.findByRole("button", { name: "Me too, it's the same" }, { timeout: 3000 }));
     expect(await screen.findByText(/You're on HMD-0009/)).toBeInTheDocument();
     expect(joined).toBe(true);
-    // Nothing left to send.
     expect(screen.queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
-  });
-
-  it("'Something else' needs a real description", async () => {
-    server.use(...reportHandlers());
-    renderApp("/report", student);
-    await userEvent.click(await screen.findByRole("button", { name: /Something else/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    await userEvent.type(await screen.findByLabelText("Where in the room?"), "Wardrobe");
-    await userEvent.type(screen.getByLabelText("Describe the fault"), "Broken");
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Describe the fault (at least 10 characters)")).toBeInTheDocument();
   });
 
   it("confirms a fixed ticket with a star rating, and the thank-you survives the ticket closing", async () => {

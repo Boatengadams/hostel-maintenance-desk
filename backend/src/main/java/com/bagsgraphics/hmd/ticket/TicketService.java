@@ -168,6 +168,61 @@ public class TicketService {
                 .map(t -> similarOf(t, me)).toList();
     }
 
+    private static final Set<String> STOP = Set.of("the", "and", "with", "from", "this", "that", "there", "have", "has", "been", "room",
+            "my", "is", "it", "in", "on", "of", "to", "a", "an", "not", "no", "since", "beside", "near", "very", "also", "please");
+
+    /** Significant words of a report: lower case, 3+ letters, no filler words. */
+    static Set<String> words(String text) {
+        Set<String> out = new HashSet<>();
+        for (String w : (text == null ? "" : text.toLowerCase(java.util.Locale.ROOT)).split("[^a-z0-9]+")) {
+            if (w.length() >= 3 && !STOP.contains(w)) out.add(w.endsWith("s") && w.length() > 4 ? w.substring(0, w.length() - 1) : w);
+        }
+        return out;
+    }
+
+    /**
+     * "Same fault nearby?" from what the student is typing: open reports in their block from the last week that look
+     * like the same problem. Same trade (by the trade keywords) counts 2, each shared significant word 1; 3+ to show.
+     * Only the trade or fault name of the other report is shown, never its words.
+     */
+    @Transactional(readOnly = true)
+    public List<SimilarTicket> similarByText(String text) {
+        UUID me = CurrentUser.requireId();
+        Resident resident = people.resident(me).orElse(null);
+        Set<String> typed = words(text);
+        if (resident == null || typed.isEmpty()) {
+            return List.of();
+        }
+        Room room = resident.getRoom();
+        String hay = " " + String.join(" ", typed) + " " + (text == null ? "" : text.toLowerCase(java.util.Locale.ROOT)) + " ";
+        UUID typedTrade = null;
+        int best = 0;
+        for (var e : campus.categoryKeywords().entrySet()) {
+            int hits = (int) e.getValue().stream().filter(k -> !k.isBlank() && hay.contains(k)).count();
+            if (hits > best) {
+                best = hits;
+                typedTrade = e.getKey();
+            }
+        }
+        List<UUID> ids = jdbc.queryForList("""
+                select t.id from tickets t join rooms r on r.id = t.room_id
+                where r.hostel_id = ? and r.block = ? and t.reporter_id <> ?
+                  and t.status not in ('FIXED', 'CLOSED', 'CANCELLED') and t.created_at > ?
+                order by t.created_at desc limit 50
+                """, UUID.class, room.getHostel().getId(), room.getBlock(), me,
+                java.sql.Timestamp.from(Instant.now().minus(SIMILAR_WITHIN)));
+        UUID trade = typedTrade;
+        record Scored(Ticket t, int score) {}
+        return tickets.findAllById(ids).stream().map(t -> {
+            Set<String> shared = new HashSet<>(words(t.getDescription() + " " + t.getSpot()));
+            shared.retainAll(typed);
+            int score = shared.size() + (trade != null && trade.equals(t.getCategoryId()) ? 2 : 0);
+            return new Scored(t, score);
+        }).filter(s -> s.score() >= 3)
+                .sorted(java.util.Comparator.comparingInt(Scored::score).reversed().thenComparing(s -> s.t().getCreatedAt(), java.util.Comparator.reverseOrder()))
+                .limit(3).map(s -> similarOf(s.t(), me)).toList();
+    }
+
     /** "Me too": the student has the same fault as an open report in their block; no duplicate ticket. */
     @Transactional
     public SimilarTicket meToo(UUID id) {
@@ -178,7 +233,7 @@ public class TicketService {
         Room mine = resident.getRoom();
         boolean sameBlock = t.getRoom().getHostel().getId().equals(mine.getHostel().getId()) && t.getRoom().getBlock().equals(mine.getBlock());
         boolean open = !Set.of(TicketStatus.FIXED, TicketStatus.CLOSED, TicketStatus.CANCELLED).contains(t.getStatus());
-        if (!sameBlock || t.getFaultTypeId() == null) {
+        if (!sameBlock) {
             throw ApiException.notFound("Ticket");
         }
         if (!open) {
@@ -206,7 +261,8 @@ public class TicketService {
         Integer count = jdbc.queryForObject("select count(*) from ticket_me_too where ticket_id = ?", Integer.class, t.getId());
         Boolean joined = jdbc.queryForObject("select exists (select 1 from ticket_me_too where ticket_id = ? and user_id = ?)",
                 Boolean.class, t.getId(), me);
-        String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName).orElse(null);
+        String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName)
+                .orElseGet(() -> t.getCategoryId() == null ? "A fault" : campus.category(t.getCategoryId()).getName() + " fault");
         return new SimilarTicket(t.getId(), t.label(), fault, t.getRoom().getBlock(), t.getCreatedAt(), count == null ? 0 : count,
                 t.getReporterId().equals(me) || Boolean.TRUE.equals(joined));
     }
