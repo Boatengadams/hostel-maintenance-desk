@@ -14,14 +14,14 @@
   --color-surface: #ffffff;
   --color-surface-2: #eef3f0;
   --color-line: #e2e8e4;
-  --color-line-strong: #c9d3cd;
+  --color-line-strong: #888f8b; /* 3:1 for form-control borders (WCAG 1.4.11) */
 
   --color-ink: #0f1a14;
   --color-ink-muted: #46554c;
-  --color-ink-subtle: #6b7a71;
+  --color-ink-subtle: #64726a; /* 4.5:1 on canvas and surface-2 */
 
-  --color-accent: #119a52;
-  --color-accent-hover: #0c7f43;
+  --color-accent: #0d7e43; /* WCAG AA: white text 5.1:1, on accent-soft 4.5:1 */
+  --color-accent-hover: #0a6636;
   --color-accent-soft: #e4f5ea;
   --color-on-accent: #ffffff;
 

@@ -57,4 +57,4 @@ MaintainX and UpKeep were read only as text: their feature lists and navigation.
 ## 7. Directions
 Three directions are in [design-directions.html](design-directions.html). **Decision (BAGS, 17 Dec 2026): build in the style of BAGS's own reference** (white + green, rounded, mobile-app feel), keeping one idea from B · Signal: red and amber marks for Emergency and High priority only.
 
-Tokens: green `#16a34a`-family accent (our own shade `#119a52`), white surfaces on a `#f4f7f5` canvas, ink `#0f1a14`, radius 16 px for cards and fully rounded buttons, system sans (no web font, for speed). Motion: small.
+Tokens: green accent `#0d7e43` (darkened from `#119a52` in the accessibility check so white text meets WCAG AA), white surfaces on a `#f4f7f5` canvas, ink `#0f1a14`, radius 16 px for cards and fully rounded buttons, system sans (no web font, for speed). Motion: small.
