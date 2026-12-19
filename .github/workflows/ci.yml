@@ -59,6 +59,7 @@ jobs:
           sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=ci-db-password/" .env
           sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
           sed -i "s/^BOOTSTRAP_ADMIN_PASSWORD=.*/BOOTSTRAP_ADMIN_PASSWORD=$E2E_ADMIN_PASSWORD/" .env
+          echo "RATE_LIMIT_AUTH_PER_MINUTE=200" >> .env  # e2e signs in many times a minute
           docker compose up -d --build --wait
       - uses: pnpm/action-setup@v4
         with:

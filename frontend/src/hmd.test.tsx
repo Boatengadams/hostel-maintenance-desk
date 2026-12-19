@@ -110,16 +110,18 @@ describe("student", () => {
     expect(sent!.preferredWindows).toHaveLength(1);
   });
 
-  it("confirms a fixed ticket with a star rating", async () => {
+  it("confirms a fixed ticket with a star rating, and the thank-you survives the ticket closing", async () => {
     let rating: unknown;
+    let closed = false;
     server.use(
-      http.get("*/api/tickets/t1", () => HttpResponse.json(ticket)),
+      http.get("*/api/tickets/t1", () => HttpResponse.json(closed ? { ...ticket, status: "CLOSED", rating: 4 } : ticket)),
       http.get("*/api/tickets/t1/triage", () => new HttpResponse(null, { status: 204 })),
       http.get("*/api/tickets/t1/booking", () =>
         HttpResponse.json({ id: "b1", ticketId: "t1", artisanId: "a1", artisanName: "Kojo Mensah", artisanPhone: null, visitStart: "2026-12-18T10:00:00Z", visitEnd: "2026-12-18T12:00:00Z", bookedAt: "2026-12-17T22:00:00Z" }),
       ),
       http.post("*/api/tickets/t1/confirm", async ({ request }) => {
         rating = await request.json();
+        closed = true; // from now on the ticket reads as CLOSED, which removes the confirm card
         return HttpResponse.json({ ...ticket, status: "CLOSED" });
       }),
     );
@@ -132,6 +134,8 @@ describe("student", () => {
     await userEvent.click(confirm);
     expect(await screen.findByRole("heading", { name: "Thank you" })).toBeInTheDocument();
     expect(rating).toEqual({ rating: 4, comment: "" });
+    await screen.findByText("Rating"); // the page has re-read the ticket as CLOSED
+    expect(screen.getByRole("heading", { name: "Thank you" })).toBeInTheDocument();
   });
 });
 

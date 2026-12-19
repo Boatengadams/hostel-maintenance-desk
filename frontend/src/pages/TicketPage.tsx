@@ -27,6 +27,8 @@ async function maybe<T>(path: string): Promise<T | null> {
 
 export function TicketPage() {
   const { id = "" } = useParams();
+  // Lives on the page, not in the "Is it fixed?" card: confirming closes the ticket, which removes that card.
+  const [thanks, setThanks] = useState(false);
   const ticket = useQuery({ queryKey: ["ticket", id], queryFn: () => api<TicketDetail>(`/api/tickets/${id}`) });
   const triage = useQuery({ queryKey: ["ticket", id, "triage"], queryFn: () => maybe<Triage>(`/api/tickets/${id}/triage`), refetchInterval: (q) => (q.state.data ? false : 3000) });
   const booking = useQuery({ queryKey: ["ticket", id, "booking"], queryFn: () => maybe<Booking>(`/api/tickets/${id}/booking`) });
@@ -94,7 +96,19 @@ export function TicketPage() {
         </Card>
       )}
 
-      {t.isReporter && t.status === "FIXED" && <ConfirmFix ticket={t} />}
+      {t.isReporter && t.status === "FIXED" && <ConfirmFix ticket={t} onConfirmed={() => setThanks(true)} />}
+      <SuccessDialog
+        open={thanks}
+        title="Thank you"
+        onClose={() => setThanks(false)}
+        action={
+          <Button size="lg" onClick={() => setThanks(false)}>
+            Done
+          </Button>
+        }
+      >
+        Your rating helps the hall pick good artisans.
+      </SuccessDialog>
 
       {t.canManage && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -157,20 +171,19 @@ export function TicketPage() {
 }
 
 /** FR15: confirm with stars, or reopen with a reason. */
-function ConfirmFix({ ticket }: { ticket: TicketDetail }) {
+function ConfirmFix({ ticket, onConfirmed }: { ticket: TicketDetail; onConfirmed: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [reopening, setReopening] = useState(false);
   const [why, setWhy] = useState("");
-  const [thanks, setThanks] = useState(false);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["ticket", ticket.id] });
 
   const confirm = useMutation({
     mutationFn: () => api(`/api/tickets/${ticket.id}/confirm`, { method: "POST", body: { rating, comment } }),
     onSuccess: () => {
-      setThanks(true);
+      onConfirmed();
       refresh();
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -217,18 +230,6 @@ function ConfirmFix({ ticket }: { ticket: TicketDetail }) {
       >
         <Field label="Tell the manager">{(a) => <Textarea {...a} rows={3} maxLength={500} value={why} onChange={(e) => setWhy(e.target.value)} />}</Field>
       </Dialog>
-      <SuccessDialog
-        open={thanks}
-        title="Thank you"
-        onClose={() => setThanks(false)}
-        action={
-          <Button size="lg" onClick={() => setThanks(false)}>
-            Done
-          </Button>
-        }
-      >
-        Your rating helps the hall pick good artisans.
-      </SuccessDialog>
     </Card>
   );
 }

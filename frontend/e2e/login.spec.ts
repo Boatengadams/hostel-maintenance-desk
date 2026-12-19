@@ -26,7 +26,9 @@ test("admin signs in, opens Users, keeps the session on reload, and signs out", 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  // Laptops: in the sidebar. Phones: on the Profile page.
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
