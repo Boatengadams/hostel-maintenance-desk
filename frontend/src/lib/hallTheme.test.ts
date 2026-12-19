@@ -21,7 +21,7 @@ describe("hall themes always stay readable (WCAG AA)", () => {
     // Light mode: button text, links on the page and on cards, coral-soft pills.
     expect(contrast(light["--color-on-accent"], light["--color-accent"])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light["--color-accent"], "#e1edf9")).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(light["--color-accent"], "#f1f7fd")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(light["--color-accent"], "#e8f1fb")).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light["--color-accent"], light["--color-accent-soft"])).toBeGreaterThanOrEqual(4.5);
     // Dark mode.
     expect(contrast("#ffffff", dark["--color-brand"])).toBeGreaterThanOrEqual(7);

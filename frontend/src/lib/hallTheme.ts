@@ -46,7 +46,7 @@ function pick(bg: string, min: number, ...candidates: (string | null)[]) {
   return list.find((c) => contrast(c, bg) >= min) ?? best;
 }
 
-const LIGHT = { canvas: "#e1edf9", surface: "#f1f7fd" };
+const LIGHT = { canvas: "#e1edf9", surface: "#e8f1fb" };
 const DARK = { canvas: "#0b0e22", surface: "#151a36" };
 const INK = "#111111";
 
@@ -78,8 +78,9 @@ export function hallTheme(primary: string, secondary?: string | null): { light: 
   const usable = (c: string) => contrast(c, LIGHT.canvas) >= 4.5 && contrast(c, LIGHT.surface) >= 4.5;
   const accent = usable(c1) ? c1 : c2 && usable(c2) ? c2 : ensure(ensure(c1, LIGHT.canvas, 4.5), LIGHT.surface, 4.5);
   const onAccent = pick(accent, 4.5, lighter && lighter !== accent ? lighter : null, "#ffffff", INK);
-  let soft = mix(c1, "#ffffff", 0.86);
-  for (let t = 0.88; contrast(accent, soft) < 4.5 && t <= 1.0001; t += 0.02) soft = mix(c1, "#ffffff", t);
+  // Tints lean toward cloud blue, never white or cream (BAGS, 19 Dec 2026).
+  let soft = mix(c1, LIGHT.canvas, 0.97);
+  for (let t = 0.98; contrast(accent, soft) < 4.5 && t <= 1.0001; t += 0.02) soft = mix(c1, LIGHT.canvas, t);
   const hover = luminance(accent) < 0.05 ? mix(accent, "#ffffff", 0.16) : mix(accent, "#000000", 0.14);
 
   // Dark mode: buttons in the hall's lighter colour (or a lightened primary), dark text on them.

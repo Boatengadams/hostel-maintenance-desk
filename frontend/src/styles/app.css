@@ -12,7 +12,7 @@
   /* Hostel Maintenance Desk: navy chrome + white + one coral action colour (BAGS, 19 Dec 2026), see docs/design-context.md.
      Every pair is checked for WCAG AA in docs/05-test-report.md §4. Dark values are in the prefers-color-scheme block below. */
   --color-canvas: #e1edf9; /* cloud blue (BAGS, 19 Dec 2026) */
-  --color-surface: #f1f7fd; /* pale cloud blue for cards, in place of white */
+  --color-surface: #e8f1fb; /* cloud blue for cards and fields, never white (text 5.2:1 or better) */
   --color-surface-2: #d6e6f5;
   --color-line: #c9dbee;
   --color-line-strong: #737993; /* 3.4:1 or better for form-control borders (WCAG 1.4.11) */
@@ -29,19 +29,19 @@
 
   --color-accent: #b82e48; /* coral: white text 6.0:1; as text 4.7:1 or better on every cloud-blue background */
   --color-accent-hover: #9e2539;
-  --color-accent-soft: #fde9ee;
+  --color-accent-soft: #e6e9f8; /* cloud-blue tints, no white or cream (BAGS); text on each 4.9:1 or better */
   --color-accent-bright: #ff8a9c; /* coral for text/icons ON navy only: 7.5:1 */
   --color-on-accent: #ffffff;
 
   /* Priority marks and status only. Emergency red always comes with its word. */
   --color-danger: #b3261e;
-  --color-danger-soft: #fde9e7;
+  --color-danger-soft: #ebe6f3;
   --color-success: #0a6c39;
-  --color-success-soft: #dcf1e5;
+  --color-success-soft: #dbecf1;
   --color-warning: #8a5000;
-  --color-warning-soft: #fff1d6;
+  --color-warning-soft: #e4e9f2;
   --color-info: #2b55b8;
-  --color-info-soft: #e6eefb;
+  --color-info-soft: #dae8f8;
 
   --radius-control: 0.875rem;
   --radius-card: 1.5rem;
@@ -144,7 +144,7 @@
 
 /* Labelled approximation of Apple's Liquid Glass for the web: there is no official CSS for it. */
 @utility glass {
-  background: linear-gradient(135deg, rgb(241 247 253 / 0.82), rgb(225 237 249 / 0.62));
+  background: linear-gradient(135deg, rgb(232 241 251 / 0.82), rgb(225 237 249 / 0.62));
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgb(255 255 255 / 0.6);
@@ -274,9 +274,10 @@
  */
 .hall-wash {
   background:
-    radial-gradient(42rem 30rem at 100% -5%, color-mix(in srgb, var(--hall-1, var(--color-accent)) 26%, transparent), transparent 70%),
-    radial-gradient(38rem 32rem at -10% 55%, color-mix(in srgb, var(--hall-2, var(--color-brand)) 16%, transparent), transparent 70%),
-    radial-gradient(30rem 24rem at 80% 100%, color-mix(in srgb, var(--hall-1, var(--color-accent)) 14%, transparent), transparent 70%);
+    /* cloud blue first (BAGS: no cream): the hall's colours are only a faint hint */
+    radial-gradient(42rem 30rem at 100% -5%, color-mix(in srgb, var(--hall-1, var(--color-accent)) 8%, transparent), transparent 70%),
+    radial-gradient(38rem 32rem at -10% 55%, color-mix(in srgb, var(--hall-2, var(--color-brand)) 10%, transparent), transparent 70%),
+    radial-gradient(36rem 28rem at 70% 60%, rgb(160 196 232 / 0.35), transparent 70%);
 }
 [data-portal="student"] .surface-card {
   background: linear-gradient(160deg, color-mix(in srgb, var(--color-surface) 84%, transparent), color-mix(in srgb, var(--color-surface) 72%, transparent));
@@ -316,7 +317,7 @@
 /* ===================== Sign-in screens =====================
  * Light glass that stays light in both colour modes (it floats over the same dusk scene either way). */
 .glass-pill {
-  background: rgb(241 247 253 / 0.78);
+  background: rgb(232 241 251 / 0.78);
   backdrop-filter: blur(18px) saturate(170%);
   -webkit-backdrop-filter: blur(18px) saturate(170%);
   border: 1px solid rgb(255 255 255 / 0.7);
@@ -335,7 +336,7 @@
     0 30px 60px -30px rgb(21 26 61 / 0.6);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass-pill { background: #f1f7fd; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass-pill { background: #e8f1fb; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .glass-card { background: var(--color-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 

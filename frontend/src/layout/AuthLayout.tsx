@@ -46,7 +46,7 @@ function Rail() {
           to={l.to}
           title={l.label}
           className={({ isActive }) =>
-            cn("lift press grid size-11 place-items-center rounded-full", isActive ? "bg-brand text-on-brand" : "bg-[#f1f7fd]/75 text-[#262d5c] hover:bg-[#f1f7fd]")
+            cn("lift press grid size-11 place-items-center rounded-full", isActive ? "bg-brand text-on-brand" : "bg-[#e8f1fb]/75 text-[#262d5c] hover:bg-[#e8f1fb]")
           }
         >
           {({ isActive }) => (
@@ -93,7 +93,7 @@ export function AuthLayout() {
     <div className="relative grid min-h-dvh place-items-center overflow-hidden bg-[#bfc2dc] px-12 py-16">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <AuthPhoto className="relative size-full scale-110 opacity-80 blur-2xl saturate-[0.7]" />
-        <div className="absolute inset-0 bg-white/25" />
+        <div className="absolute inset-0 bg-[#e1edf9]/30" />
       </div>
       <p className="absolute left-12 top-6 text-sm font-semibold uppercase tracking-[0.14em] text-[#262d5c]/80">Hostel Maintenance Desk</p>
       <p className="absolute right-12 top-6 text-sm font-semibold uppercase tracking-[0.14em] text-[#262d5c]/80">KNUST halls</p>
@@ -151,7 +151,7 @@ export function AuthLayout() {
 
           {/* bottom-left card */}
           <div className="rise-in absolute bottom-5 left-24 w-[min(370px,34%)]" style={{ animationDelay: "550ms" }}>
-            <div className="lift-3d rounded-[1.9rem] bg-[#f1f7fd] p-5 text-[#151a3d] shadow-[0_24px_50px_-30px_rgb(21_26_61/0.6)]">
+            <div className="lift-3d rounded-[1.9rem] bg-[#e8f1fb] p-5 text-[#151a3d] shadow-[0_24px_50px_-30px_rgb(21_26_61/0.6)]">
               <p className="text-lg font-semibold tracking-tight">Faults sorted the moment they're reported</p>
               <p className="mt-1.5 text-sm leading-relaxed text-[#474e70]">
                 AI suggests the trade and how urgent it is. Your hall manager always makes the call.
@@ -165,7 +165,7 @@ export function AuthLayout() {
                   {(["user", "inbox", "tool"] as const).map((i, k) => (
                     <span
                       key={i}
-                      className={cn("grid size-10 place-items-center rounded-full border-2 border-[#f1f7fd] bg-[#d6e6f5] text-[#262d5c]", k > 0 && "-ml-3")}
+                      className={cn("grid size-10 place-items-center rounded-full border-2 border-[#e8f1fb] bg-[#d6e6f5] text-[#262d5c]", k > 0 && "-ml-3")}
                     >
                       <Icon name={i} className="size-5" />
                     </span>
