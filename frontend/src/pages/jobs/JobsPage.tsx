@@ -24,6 +24,7 @@ interface Job {
   tools: string | null;
   studentName: string;
   studentPhone: string | null;
+  photoCount: number;
 }
 
 type Action = "ON_THE_WAY" | "STARTED" | "FIXED" | "CANNOT_ATTEND";
@@ -116,7 +117,7 @@ function JobCard({ job }: { job: Job }) {
           </a>
         )}
         <Link to={`/tickets/${job.ticketId}`} className="font-semibold text-accent">
-          Details
+          Details{job.photoCount > 0 ? ` and ${job.photoCount} photo${job.photoCount > 1 ? "s" : ""}` : ""}
         </Link>
       </div>
       {next && (

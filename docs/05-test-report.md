@@ -24,13 +24,6 @@ The main journey (`e2e/hmd.spec.ts`) uses three browsers at once:
 4. The artisan on a phone works the job: on the way → started → fixed with a note.
 5. The student rates it 5 stars and the ticket closes.
 
-**Images removed (19 Dec 2026, decision D12):** upload, ticket-photo and fault-photo endpoints removed (tests now check they're gone: 404), the AI gets words only, the nightly job deletes stored photos (`TicketTest.storedPhotosAndOldAiExcerptsArePurged`), the privacy notice no longer mentions photos, nginx request limit lowered to 1 MB. Backend suite green (coverage gate met), frontend 35, e2e 7 pass. Some lines below describe photo tests from before this change.
-
-**Fault catalogue (19 Dec 2026, decisions D3–D11):** backend suite green after the change (`./mvnw verify`, coverage gate met), frontend 35 tests, e2e 7 pass (the journey now finds the fault by typing "sparks" and steps through). New tests:
-- `FaultTest`: catalogue with trade, urgency and search words; "common in your hall" counts; everyday-word search ("no current", "choked"); the AI can only answer with listed names; several faults → separate tickets; picked fault sets trade, details can only **raise** urgency (smoke → Emergency); "Something else" needs 10+ characters; same-fault + "Me too" within a block only; followers see progress only (no name, phone, room, spot, words, times, photos; photo request 404); joined reports in My tickets, redacted; room history for staff only; admin fault editing, photo upload survives the nightly clean-up, hidden faults can't be reported.
-- `hmd.test.tsx`: two faults step by step (common-in-hall, search, details required, optional photos, time required, one batch request), "Me too" joins instead of sending, "Something else" needs a description.
-- Security review of the first version found that "Me too" followers passed the full access check (photos, times, room, artisan's phone). Fixed in `a5b7d19` with a follower view and a server-decided viewer role; tests above.
-
 ### Requirement → test
 | Requirement | Tested by |
 |---|---|

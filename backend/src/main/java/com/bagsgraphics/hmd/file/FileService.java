@@ -1,15 +1,28 @@
 package com.bagsgraphics.hmd.file;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
+import org.apache.tika.Tika;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.bagsgraphics.hmd.audit.AuditService;
+import com.bagsgraphics.hmd.auth.Tokens;
+import com.bagsgraphics.hmd.common.ApiException;
+import com.bagsgraphics.hmd.common.AppProperties;
+import com.bagsgraphics.hmd.common.CurrentUser;
+import com.bagsgraphics.hmd.user.Permissions;
 
 /**
- * Stored files. Photo uploads were removed on 19 Dec 2026 (BAGS: reports are text and fault picks only), so the only
- * job left is deleting files already stored (photos attached to older reports) from the database and the disk.
+ * Upload checks: size limit, type detected from the file's bytes (not its name or the browser's claim),
+ * an allow-list of types, a cleaned file name, and server-generated storage keys.
  */
 @Service
 public class FileService {
@@ -17,14 +30,102 @@ public class FileService {
     private final StoredFileRepository repo;
     private final StorageService storage;
     private final AuditService audit;
+    private final AppProperties.Storage cfg;
+    private final Tika tika = new Tika();
+    static final int MAX_UPLOADS_PER_DAY = 30;
 
-    public FileService(StoredFileRepository repo, StorageService storage, AuditService audit) {
+    private final java.util.List<FileInUseCheck> inUseChecks;
+
+    public FileService(StoredFileRepository repo, StorageService storage, AuditService audit, AppProperties props,
+                       java.util.List<FileInUseCheck> inUseChecks) {
+        this.inUseChecks = inUseChecks;
         this.repo = repo;
         this.storage = storage;
         this.audit = audit;
+        this.cfg = props.storage();
     }
 
-    /** Delete without a signed-in user (clean-up jobs). */
+    public record FileResponse(UUID id, String name, String contentType, long size, Instant createdAt) {
+        static FileResponse from(StoredFile f) {
+            return new FileResponse(f.getId(), f.getOriginalName(), f.getContentType(), f.getSizeBytes(), f.getCreatedAt());
+        }
+    }
+
+    public record FileContent(StoredFile meta, InputStream stream) {}
+
+    @Transactional
+    public FileResponse upload(UUID ownerId, MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw ApiException.badRequest("empty_file", "Choose a file to upload.");
+        }
+        if (repo.countByOwnerIdAndCreatedAtAfter(ownerId, Instant.now().minus(java.time.Duration.ofDays(1))) >= MAX_UPLOADS_PER_DAY) {
+            throw ApiException.conflict("too_many_uploads", "You have uploaded too many files today. Try again tomorrow.");
+        }
+        if (file.getSize() > cfg.maxBytes()) {
+            throw ApiException.badRequest("file_too_large", "The file is larger than " + (cfg.maxBytes() / 1_048_576) + " MB.");
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        String detected = tika.detect(bytes);
+        if (!cfg.allowedTypes().contains(detected)) {
+            throw ApiException.badRequest("file_type_not_allowed", "This type of file is not allowed.");
+        }
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String key = "%d/%02d/%s".formatted(today.getYear(), today.getMonthValue(), UUID.randomUUID());
+        storage.put(key, bytes);
+        StoredFile saved = repo.save(new StoredFile(ownerId, cleanName(file.getOriginalFilename()), detected,
+                bytes.length, Tokens.sha256(bytes), key));
+        audit.record("FILE_UPLOADED", "file", saved.getId().toString(), detected + ", " + bytes.length + " bytes");
+        return FileResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public FileResponse meta(UUID id) {
+        return FileResponse.from(findAllowed(id));
+    }
+
+    @Transactional(readOnly = true)
+    public FileContent open(UUID id) {
+        StoredFile f = findAllowed(id);
+        return new FileContent(f, storage.get(f.getStorageKey()));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        StoredFile f = findAllowed(id);
+        for (FileInUseCheck c : inUseChecks) {
+            c.inUse(id).ifPresent(reason -> {
+                throw ApiException.conflict("file_in_use", reason);
+            });
+        }
+        repo.delete(f);
+        storage.delete(f.getStorageKey());
+        audit.record("FILE_DELETED", "file", id.toString(), f.getOriginalName());
+    }
+
+    /** For modules that attach uploads to their records: the file must exist, belong to the owner and be an image. */
+    @Transactional(readOnly = true)
+    public StoredFile requireOwnedImage(UUID fileId, UUID ownerId) {
+        StoredFile f = repo.findById(fileId).filter(x -> x.getOwnerId().equals(ownerId))
+                .orElseThrow(() -> ApiException.badRequest("bad_photo", "One of the photos was not found. Upload it again."));
+        if (!f.getContentType().startsWith("image/")) {
+            throw ApiException.badRequest("bad_photo", "Only photos (JPEG, PNG or WebP) can be attached.");
+        }
+        return f;
+    }
+
+    /** Read a file after the CALLER has checked access through its own rules (e.g. ticket viewers). */
+    @Transactional(readOnly = true)
+    public FileContent openAsSystem(UUID id) {
+        StoredFile f = repo.findById(id).orElseThrow(() -> ApiException.notFound("File"));
+        return new FileContent(f, storage.get(f.getStorageKey()));
+    }
+
+    /** Delete without a signed-in user (retention jobs). */
     @Transactional
     public void deleteAsSystem(UUID id, String reason) {
         repo.findById(id).ifPresent(f -> {
@@ -32,5 +133,28 @@ public class FileService {
             storage.delete(f.getStorageKey());
             audit.recordAs(null, null, "FILE_DELETED", "file", id.toString(), reason);
         });
+    }
+
+    /** Owners see their own files; files:manage-all sees everything. Others get 404, not 403, to hide existence. */
+    private StoredFile findAllowed(UUID id) {
+        StoredFile f = repo.findById(id).orElseThrow(() -> ApiException.notFound("File"));
+        boolean owner = CurrentUser.id().map(f.getOwnerId()::equals).orElse(false);
+        if (!owner && !CurrentUser.hasAuthority(Permissions.FILES_MANAGE_ALL)) {
+            throw ApiException.notFound("File");
+        }
+        return f;
+    }
+
+    static String cleanName(String original) {
+        if (original == null || original.isBlank()) {
+            return "file";
+        }
+        String base = original.replace('\\', '/');
+        base = base.substring(base.lastIndexOf('/') + 1);
+        base = base.replaceAll("[^A-Za-z0-9._ -]", "_").strip();
+        if (base.isEmpty() || base.chars().allMatch(c -> c == '.')) {
+            return "file";
+        }
+        return base.length() > 150 ? base.substring(base.length() - 150) : base;
     }
 }

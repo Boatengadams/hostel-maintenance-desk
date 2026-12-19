@@ -2,6 +2,7 @@ package com.bagsgraphics.hmd.fault;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,10 +19,14 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 
 import com.bagsgraphics.hmd.IntegrationTest;
 
 class FaultTest extends IntegrationTest {
+
+    static final byte[] PNG = Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
     @Autowired FaultTypeRepository faults;
     @Autowired FaultService faultService;
@@ -119,9 +125,11 @@ class FaultTest extends IntegrationTest {
         String neighbour = token(newResident(HALL_A, "B02").getEmail(), PASSWORD);
         String otherBlock = token(newResident(HALL_A, "C04").getEmail(), PASSWORD);
         UUID noWater = fault("No water in the taps");
+        String photo = JsonPath.read(mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "tap.png", "image/png", PNG))
+                .header("Authorization", bearer(reporter))).andReturn().getResponse().getContentAsString(), "$.id");
         String id = JsonPath.read(mvc.perform(post("/api/tickets").header("Authorization", bearer(reporter)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"faultTypeId\":\"%s\",\"spot\":\"Bathroom\",\"description\":\"since my exam\",\"preferredWindows\":[%s]}"
-                                .formatted(noWater, window())))
+                        .content("{\"faultTypeId\":\"%s\",\"spot\":\"Bathroom\",\"description\":\"since my exam\",\"photoFileIds\":[\"%s\"],\"preferredWindows\":[%s]}"
+                                .formatted(noWater, photo, window())))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 
         mvc.perform(get("/api/tickets/similar").param("faultTypeId", noWater.toString()).header("Authorization", bearer(neighbour)))
@@ -132,7 +140,7 @@ class FaultTest extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.meToo").value(1)).andExpect(jsonPath("$.mine").value(true));
         mvc.perform(post("/api/tickets/" + id + "/me-too").header("Authorization", bearer(neighbour)))
                 .andExpect(jsonPath("$.meToo").value(1)); // once per student
-        // The neighbour can follow the report, but sees nothing personal: no name, phone, room, words or times.
+        // The neighbour can follow the report, but sees nothing personal: no name, phone, room, words, times or photos.
         mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(neighbour))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.viewer").value("FOLLOWER"))
                 .andExpect(jsonPath("$.meToo").value(1))
@@ -142,7 +150,10 @@ class FaultTest extends IntegrationTest {
                 .andExpect(jsonPath("$.room.roomNo").doesNotExist())
                 .andExpect(jsonPath("$.room.block").value("B"))
                 .andExpect(jsonPath("$.preferredWindows.length()").value(0))
+                .andExpect(jsonPath("$.photoPositions.length()").value(0))
                 .andExpect(jsonPath("$.log[0].actor").value("Student"));
+        mvc.perform(get("/api/tickets/" + id + "/photos/1").header("Authorization", bearer(neighbour))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/tickets/" + id + "/photos/1").header("Authorization", bearer(reporter))).andExpect(status().isOk());
         mvc.perform(get("/api/tickets/" + id).header("Authorization", bearer(reporter))).andExpect(jsonPath("$.viewer").value("REPORTER"));
         // It's in the neighbour's "My tickets", without the reporter's room or spot.
         mvc.perform(get("/api/tickets/mine").header("Authorization", bearer(neighbour)))

@@ -27,6 +27,7 @@ const ticket = {
   closedAt: null,
   rating: null,
   ratingComment: null,
+  photoPositions: [],
   log: [{ from: null, to: "OPEN", actor: "Ama Mensah", note: null, at: "2026-12-17T21:04:00Z" }],
   isReporter: true,
   canManage: false,
@@ -91,8 +92,8 @@ describe("student", () => {
   });
 
   const faultList = [
-    { id: "f1", name: "Socket not working", categoryId: "c1", category: "Electrical", defaultPriority: "MEDIUM", keywords: ["dead socket"], icon: "plug", sortOrder: 10, active: true, recentInHall: 3 },
-    { id: "f2", name: "No water in the taps", categoryId: "c2", category: "Plumbing", defaultPriority: "HIGH", keywords: ["no water", "dry tap"], icon: "dropSlash", sortOrder: 20, active: true, recentInHall: 0 },
+    { id: "f1", name: "Socket not working", categoryId: "c1", category: "Electrical", defaultPriority: "MEDIUM", keywords: ["dead socket"], icon: "plug", photoUrl: null, photoCredit: null, sortOrder: 10, active: true, recentInHall: 3 },
+    { id: "f2", name: "No water in the taps", categoryId: "c2", category: "Plumbing", defaultPriority: "HIGH", keywords: ["no water", "dry tap"], icon: "dropSlash", photoUrl: null, photoCredit: null, sortOrder: 20, active: true, recentInHall: 0 },
   ];
   const similarNoWater = { id: "t9", number: "HMD-0009", fault: "No water in the taps", block: "A", createdAt: "2026-12-18T08:00:00Z", meToo: 2, mine: false };
   const reportHandlers = () => [
@@ -101,7 +102,7 @@ describe("student", () => {
     http.get("*/api/tickets/similar", ({ request }) => HttpResponse.json(new URL(request.url).searchParams.get("faultTypeId") === "f2" ? [similarNoWater] : [])),
   ];
 
-  it("reports two faults step by step: pick, details, times", async () => {
+  it("reports two faults step by step: pick, details, photos, times", async () => {
     let sent: { items: { faultTypeId: string | null; spot: string; description: string }[]; preferredWindows: unknown[] } | null = null;
     server.use(
       ...reportHandlers(),
@@ -127,6 +128,9 @@ describe("student", () => {
     await userEvent.type(where[0]!, "Socket beside the bed");
     await userEvent.type(where[1]!, "Bathroom");
     await userEvent.type(screen.getAllByLabelText("More details (optional)")[0]!, "and now it smells of smoke");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    // Photos are optional.
+    expect(await screen.findByRole("heading", { name: /Add photos/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     // Times: required.
     await userEvent.click(await screen.findByRole("button", { name: "Send 2 reports" }));
@@ -204,7 +208,7 @@ describe("manager and artisan", () => {
       http.get("*/api/hostels", () => HttpResponse.json([{ id: "h1", name: "Unity Hall", area: null, active: true }])),
       http.get("*/api/manage/queue", () =>
         HttpResponse.json({
-          items: [{ id: "t1", number: "HMD-0042", status: "OPEN", priority: "EMERGENCY", category: "Electrical", triageConfirmed: false, room: ticket.room, spot: "Socket", createdAt: ticket.createdAt, dueAt: null, overdue: true }],
+          items: [{ id: "t1", number: "HMD-0042", status: "OPEN", priority: "EMERGENCY", category: "Electrical", triageConfirmed: false, room: ticket.room, spot: "Socket", createdAt: ticket.createdAt, dueAt: null, overdue: true, photoCount: 1 }],
           page: 0, size: 100, total: 1, totalPages: 1,
         }),
       ),
@@ -233,7 +237,7 @@ describe("manager and artisan", () => {
   it("artisan moves a job forward and must say what was fixed", async () => {
     const job = { bookingId: "b1", ticketId: "t1", number: "HMD-0042", status: "IN_PROGRESS", visitStart: "2026-12-18T10:00:00Z", visitEnd: "2026-12-18T12:00:00Z",
       hostel: "Unity Hall", block: "A", roomNo: "A05", spot: "Socket", description: "Sparks", category: "Electrical", priority: "EMERGENCY",
-      tools: "Socket, tester", studentName: "Ama Mensah", studentPhone: "+233241234567" };
+      tools: "Socket, tester", studentName: "Ama Mensah", studentPhone: "+233241234567", photoCount: 0 };
     let update: unknown;
     server.use(
       http.get("*/api/jobs/day", () => HttpResponse.json([job])),

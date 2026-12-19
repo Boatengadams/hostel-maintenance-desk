@@ -14,6 +14,7 @@ import {
   type TicketSummary,
   type Triage,
 } from "../lib/hmd";
+import { AuthImage } from "../features/tickets/AuthImage";
 import { PriorityBadge, StatusBadge } from "../features/tickets/badges";
 import { BookingPanel } from "../features/manage/BookingPanel";
 import { TriagePanel } from "../features/manage/TriagePanel";
@@ -126,6 +127,15 @@ export function TicketPage() {
 
       {(t.viewer === "MANAGER" || t.viewer === "ARTISAN") && <RoomHistory ticket={t} />}
 
+      {t.photoPositions.length > 0 && (
+        <Card title="Photos">
+          <div className="flex flex-wrap gap-3">
+            {t.photoPositions.map((p) => (
+              <AuthImage key={p} src={`/api/tickets/${t.id}/photos/${p}`} alt={`Photo ${p} of the fault`} className="h-40 w-40 rounded-control object-cover" />
+            ))}
+          </div>
+        </Card>
+      )}
 
       {t.preferredWindows.length > 0 && (t.canManage || t.isReporter) && (
         <Card title={t.isReporter ? "Times you said you're in" : "Student is in"}>

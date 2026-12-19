@@ -20,6 +20,12 @@ export function TicketCard({ t, href, showRoom = false }: { t: TicketSummary; hr
             {formatWhen(t.createdAt)}
           </p>
         </div>
+        {t.photoCount > 0 && (
+          <span className="flex items-center gap-1 text-xs text-ink-subtle">
+            <Icon name="camera" className="size-4" />
+            {t.photoCount}
+          </span>
+        )}
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {t.meToo > 0 && <Badge>+{t.meToo} same fault</Badge>}
