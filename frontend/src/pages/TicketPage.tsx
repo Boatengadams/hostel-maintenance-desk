@@ -45,7 +45,7 @@ export function TicketPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={t.canManage ? "/manage" : t.isReporter ? "/tickets" : "/jobs"} className="flex w-fit items-center gap-1 text-sm font-semibold text-ink-muted hover:text-ink">
+      <Link to={t.canManage ? "/manage" : t.viewer === "ARTISAN" ? "/jobs" : "/tickets"} className="flex w-fit items-center gap-1 text-sm font-semibold text-ink-muted hover:text-ink">
         <Icon name="back" className="size-4" /> Back
       </Link>
 
@@ -64,7 +64,8 @@ export function TicketPage() {
         </div>
         <h1 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{t.description}</h1>
         <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted">
-          <Icon name="pin" className="size-4" /> {t.room.hostel}, Block {t.room.block}, Room {t.room.roomNo} · {t.spot}
+          <Icon name="pin" className="size-4" /> {t.room.hostel}, Block {t.room.block}
+          {t.viewer === "FOLLOWER" ? " · you said “me too”" : `, Room ${t.room.roomNo} · ${t.spot}`}
         </p>
         <p className="mt-0.5 text-xs text-ink-subtle">
           Reported {formatWhen(t.createdAt)}
@@ -124,7 +125,7 @@ export function TicketPage() {
         </div>
       )}
 
-      {!t.isReporter && <RoomHistory ticket={t} />}
+      {(t.viewer === "MANAGER" || t.viewer === "ARTISAN") && <RoomHistory ticket={t} />}
 
       {t.photoPositions.length > 0 && (
         <Card title="Photos">

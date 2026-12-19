@@ -41,6 +41,7 @@ import com.bagsgraphics.hmd.ticket.TicketDtos.SimilarTicket;
 import com.bagsgraphics.hmd.ticket.TicketDtos.RoomInfo;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketDetail;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketSummary;
+import com.bagsgraphics.hmd.ticket.TicketDtos.Viewer;
 import com.bagsgraphics.hmd.ticket.TicketDtos.Window;
 import com.bagsgraphics.hmd.ticket.TicketEvents.TicketReported;
 import com.bagsgraphics.hmd.ticket.TicketEvents.TicketStatusChanged;
@@ -213,8 +214,15 @@ public class TicketService {
     @Transactional(readOnly = true)
     public PageResponse<TicketSummary> mine(int page, int size) {
         UUID me = CurrentUser.requireId();
-        var result = tickets.findByReporterIdOrderByCreatedAtDesc(me, PageResponse.pageable(page, size, org.springframework.data.domain.Sort.unsorted()));
-        return PageResponse.of(result, summarizer(result.getContent()));
+        var result = tickets.findMine(me, PageResponse.pageable(page, size, org.springframework.data.domain.Sort.unsorted()));
+        Function<Ticket, TicketSummary> full = summarizer(result.getContent());
+        // Joined ("me too") reports: progress only, without the reporter's room number or spot.
+        return PageResponse.of(result, t -> {
+            TicketSummary s = full.apply(t);
+            return t.getReporterId().equals(me) ? s : new TicketSummary(s.id(), s.number(), s.status(), s.priority(), s.category(),
+                    s.triageConfirmed(), new RoomInfo(null, s.room().hostelId(), s.room().hostel(), s.room().block(), null), "",
+                    s.createdAt(), s.dueAt(), s.overdue(), 0, s.fault(), s.meToo());
+        });
     }
 
     @Transactional
@@ -242,7 +250,14 @@ public class TicketService {
     @Transactional(readOnly = true)
     public TicketDetail get(UUID id) {
         UUID me = CurrentUser.requireId();
-        return detail(requireViewable(id, me), me);
+        Ticket t = tickets.findById(id).orElseThrow(() -> ApiException.notFound("Ticket"));
+        if (mayView(t, me)) {
+            return detail(t, me);
+        }
+        if (joinedMeToo(id, me)) {
+            return followerDetail(t);
+        }
+        throw ApiException.notFound("Ticket");
     }
 
     @Transactional(readOnly = true)
@@ -409,10 +424,15 @@ public class TicketService {
 
     private Ticket requireViewable(UUID id, UUID me) {
         Ticket t = tickets.findById(id).orElseThrow(() -> ApiException.notFound("Ticket"));
-        if (t.getReporterId().equals(me) || canManage(t) || viewerChecks.stream().anyMatch(c -> c.canView(id, me)) || joinedMeToo(id, me)) {
+        if (mayView(t, me)) {
             return t;
         }
         throw ApiException.notFound("Ticket"); // 404, not 403: don't confirm the ticket exists
+    }
+
+    /** Full access: the reporter, a manager of the hostel, or the booked artisan. "Me too" followers are NOT included. */
+    private boolean mayView(Ticket t, UUID me) {
+        return t.getReporterId().equals(me) || canManage(t) || viewerChecks.stream().anyMatch(c -> c.canView(t.getId(), me));
     }
 
     /** A student who tapped "Me too" can follow the report (not see the reporter's details: those are staff-only). */
@@ -487,10 +507,9 @@ public class TicketService {
     private TicketDetail detail(Ticket t, UUID viewer) {
         boolean isReporter = t.getReporterId().equals(viewer);
         boolean manages = canManage(t);
-        // The reporter's name and phone are for staff; a "me too" student following the report doesn't get them.
-        boolean staff = isReporter || manages || viewerChecks.stream().anyMatch(c -> c.canView(t.getId(), viewer));
-        User reporter = staff ? users.findById(t.getReporterId()).orElse(null) : null;
-        String phone = staff ? people.resident(t.getReporterId()).map(Resident::getPhone).orElse(null) : null;
+        Viewer role = isReporter ? Viewer.REPORTER : manages ? Viewer.MANAGER : Viewer.ARTISAN; // only called after mayView
+        User reporter = users.findById(t.getReporterId()).orElse(null);
+        String phone = people.resident(t.getReporterId()).map(Resident::getPhone).orElse(null);
         Integer meToo = jdbc.queryForObject("select count(*) from ticket_me_too where ticket_id = ?", Integer.class, t.getId());
         String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName).orElse(null);
         String category = t.getCategoryId() == null ? null : Optional.of(campus.category(t.getCategoryId())).map(Category::getName).orElse(null);
@@ -505,6 +524,28 @@ public class TicketService {
                 reporter == null ? null : reporter.getFullName(), phone, windowsOf(t), t.getCategoryId(), category, t.getPriority(),
                 t.isTriageConfirmed(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(Instant.now()), t.getFixedAt(), t.getClosedAt(),
                 t.getRating() == null ? null : t.getRating().intValue(), t.getRatingComment(), positions, history,
-                isReporter, manages, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo);
+                isReporter, manages, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo, role);
+    }
+
+    /**
+     * A "me too" student following the report: progress only. No reporter name or phone, no preferred times, no photos,
+     * no room number or spot, and the reporter appears as "Student" in the history.
+     */
+    private TicketDetail followerDetail(Ticket t) {
+        List<TicketStatusLogEntry> entries = log.findByTicketIdOrderByAtAsc(t.getId());
+        Map<UUID, String> staffNames = users.findAllById(entries.stream().map(TicketStatusLogEntry::getActorId)
+                        .filter(java.util.Objects::nonNull).filter(a -> !a.equals(t.getReporterId())).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, User::getFullName));
+        List<LogEntry> history = entries.stream().map(e -> new LogEntry(e.getFromStatus(), e.getToStatus(),
+                e.getActorId() == null ? "System" : e.getActorId().equals(t.getReporterId()) ? "Student" : staffNames.getOrDefault(e.getActorId(), "Staff"),
+                null, e.getAt())).toList();
+        String category = t.getCategoryId() == null ? null : campus.category(t.getCategoryId()).getName();
+        Integer meToo = jdbc.queryForObject("select count(*) from ticket_me_too where ticket_id = ?", Integer.class, t.getId());
+        String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName).orElse(null);
+        return new TicketDetail(t.getId(), t.label(), t.getStatus(), fault != null ? fault : "Fault in Block " + t.getRoom().getBlock(),
+                "", new RoomInfo(null, t.getRoom().getHostel().getId(), t.getRoom().getHostel().getName(), t.getRoom().getBlock(), null),
+                null, null, List.of(), t.getCategoryId(), category, t.getPriority(),
+                t.isTriageConfirmed(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(Instant.now()), t.getFixedAt(), t.getClosedAt(),
+                null, null, List.of(), history, false, false, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo, Viewer.FOLLOWER);
     }
 }

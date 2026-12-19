@@ -15,6 +15,14 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     Page<Ticket> findByReporterIdOrderByCreatedAtDesc(UUID reporterId, Pageable pageable);
 
+    /** The student's own reports plus the ones they joined with "Me too". */
+    @Query(value = """
+            select t from Ticket t where t.reporterId = :me
+               or t.id in (select m.ticketId from TicketMeToo m where m.userId = :me)
+            order by t.createdAt desc""",
+            countQuery = "select count(t) from Ticket t where t.reporterId = :me or t.id in (select m.ticketId from TicketMeToo m where m.userId = :me)")
+    Page<Ticket> findMine(@Param("me") UUID me, Pageable pageable);
+
     long countByReporterIdAndCreatedAtAfter(UUID reporterId, Instant after);
 
     /** Manager queue: unclassified first, then most urgent, then oldest (FR7). hostelIds null = all hostels. */

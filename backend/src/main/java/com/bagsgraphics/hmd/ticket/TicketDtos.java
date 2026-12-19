@@ -63,5 +63,14 @@ public final class TicketDtos {
                                UUID categoryId, String category, Priority priority, boolean triageConfirmed,
                                Instant createdAt, Instant dueAt, boolean overdue, Instant fixedAt, Instant closedAt,
                                Integer rating, String ratingComment, List<Integer> photoPositions, List<LogEntry> log,
-                               boolean isReporter, boolean canManage, UUID faultTypeId, String fault, int meToo) {}
+                               boolean isReporter, boolean canManage, UUID faultTypeId, String fault, int meToo,
+                               Viewer viewer) {}
+
+    /**
+     * Who is looking, decided on the server. FOLLOWER = a student who tapped "Me too": they see progress, not the
+     * reporter's details, photos or times. Use this (not isReporter/canManage) to decide what else to reveal.
+     */
+    public enum Viewer { REPORTER, MANAGER, ARTISAN, FOLLOWER;
+        public boolean staff() { return this == MANAGER || this == ARTISAN; }
+    }
 }

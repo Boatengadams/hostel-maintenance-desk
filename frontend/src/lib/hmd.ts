@@ -71,6 +71,8 @@ export interface TicketDetail {
   faultTypeId: string | null;
   fault: string | null;
   meToo: number;
+  /** Who is looking (decided by the server). FOLLOWER = joined with "Me too": progress only. */
+  viewer: "REPORTER" | "MANAGER" | "ARTISAN" | "FOLLOWER";
 }
 
 /** One entry in the fault catalogue students pick from. */

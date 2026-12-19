@@ -194,8 +194,8 @@ public class BookingService {
         var detail = tickets.get(ticketId); // access check
         return bookings.findByTicketIdAndCurrentTrue(ticketId).map(b -> {
             BookingDto d = dto(b);
-            // Students see who and when; only staff see the artisan's phone.
-            return detail.isReporter() && !detail.canManage()
+            // Students (reporter or "me too" follower) see who and when; only staff see the artisan's phone.
+            return !detail.viewer().staff()
                     ? new BookingDto(d.id(), d.ticketId(), d.artisanId(), d.artisanName(), null, d.visitStart(), d.visitEnd(), d.bookedAt())
                     : d;
         });
