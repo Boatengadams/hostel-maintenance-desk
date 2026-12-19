@@ -108,19 +108,22 @@ export function useSheetDrag(onDismiss: () => void, enabled: boolean) {
     const projected = y.current + project(velocity);
     if (projected > h * 0.5) {
       haptic("tick");
-      springTo(h + 40, velocity, () => {
-        onDismiss();
-        apply(0);
-      });
+      springTo(h + 40, velocity, onDismiss); // stays off-screen; reset() clears it on the next open
     } else {
       springTo(0, velocity);
     }
-  }, [apply, onDismiss, springTo]);
+  }, [onDismiss, springTo]);
 
   /** Callback ref: give it the element that moves. */
   const attach = useCallback((el: HTMLElement | null) => {
     sheet.current = el;
   }, []);
 
-  return { attach, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
+  /** Put the sheet back at rest (call before showing it again). */
+  const reset = useCallback(() => {
+    cancelAnimationFrame(raf.current);
+    apply(0);
+  }, [apply]);
+
+  return { attach, reset, handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp } };
 }

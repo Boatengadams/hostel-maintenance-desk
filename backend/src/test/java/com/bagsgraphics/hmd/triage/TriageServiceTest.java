@@ -41,7 +41,9 @@ class TriageServiceTest {
 
     @BeforeEach
     void setUp() {
-        svc = new TriageService(repo, tickets, campus, ai, mock(AuditService.class), JsonMapper.builder().build());
+        var tx = mock(org.springframework.transaction.support.TransactionTemplate.class);
+        when(tx.execute(any())).thenAnswer(i -> ((org.springframework.transaction.support.TransactionCallback<?>) i.getArgument(0)).doInTransaction(null));
+        svc = new TriageService(repo, tickets, campus, ai, mock(AuditService.class), JsonMapper.builder().build(), tx);
         Ticket t = mock(Ticket.class);
         when(t.getId()).thenReturn(ticketId);
         when(t.getSpot()).thenReturn("Wall");

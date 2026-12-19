@@ -158,6 +158,19 @@ describe("manager and artisan", () => {
     expect(within(table).getByText("(suggested)")).toBeInTheDocument();
   });
 
+  it("manager reaches every screen on a phone through More", async () => {
+    server.use(
+      http.get("*/api/hostels", () => HttpResponse.json([])),
+      http.get("*/api/manage/queue", () => HttpResponse.json({ items: [], page: 0, size: 100, total: 0, totalPages: 0 })),
+    );
+    renderApp("/manage", manager);
+    const tabs = await screen.findByRole("navigation", { name: "Tabs" });
+    await userEvent.click(within(tabs).getByRole("button", { name: "More" }));
+    const more = await screen.findByRole("navigation", { name: "More" });
+    expect(within(more).getByRole("link", { name: "Artisans" })).toBeInTheDocument();
+    expect(within(more).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+
   it("artisan moves a job forward and must say what was fixed", async () => {
     const job = { bookingId: "b1", ticketId: "t1", number: "HMD-0042", status: "IN_PROGRESS", visitStart: "2026-12-18T10:00:00Z", visitEnd: "2026-12-18T12:00:00Z",
       hostel: "Asante Hall", block: "A", roomNo: "A05", spot: "Socket", description: "Sparks", category: "Electrical", priority: "EMERGENCY",

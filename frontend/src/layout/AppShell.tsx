@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
 import { useLiveUpdates } from "../lib/live";
-import { Button, Icon, cn } from "../ui";
+import { useState } from "react";
+import { Button, Dialog, Icon, cn } from "../ui";
 import { appName, nav } from "./nav";
 
 function Wordmark() {
@@ -32,7 +33,12 @@ export function AppShell() {
   });
   const count = unread.data?.count ?? 0;
   const items = nav.filter((i) => !i.permission || can(i.permission));
-  const tabs = items.filter((i) => i.mobile).slice(0, 5);
+  // Phones show at most 5 tabs. If a role has more screens, the 5th tab is "More" and lists the rest.
+  const mobile = items.filter((i) => i.mobile);
+  const needsMore = mobile.length > 5 || items.some((i) => !i.mobile);
+  const tabs = needsMore ? mobile.slice(0, 4) : mobile;
+  const more = items.filter((i) => !tabs.includes(i));
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const signOut = async () => {
     await logout();
@@ -116,8 +122,41 @@ export function AppShell() {
               </NavLink>
             </li>
           ))}
+          {needsMore && (
+            <li className="flex-1">
+              <button
+                type="button"
+                onClick={() => setMoreOpen(true)}
+                className="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-ink-muted transition-transform duration-100 active:scale-90"
+              >
+                <Icon name="list" className="size-6" />
+                More
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
+      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <nav aria-label="More" className="flex flex-col gap-1">
+          {more.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setMoreOpen(false)}
+              className={({ isActive }) =>
+                cn("flex items-center gap-3 rounded-control px-3 py-3 text-[15px] font-medium", isActive ? "bg-accent-soft text-accent" : "hover:bg-surface-2")
+              }
+            >
+              <Icon name={item.icon} />
+              {item.label}
+            </NavLink>
+          ))}
+          <button type="button" onClick={signOut} className="flex items-center gap-3 rounded-control px-3 py-3 text-left text-[15px] font-medium text-danger hover:bg-danger-soft">
+            <Icon name="logout" /> Sign out
+          </button>
+        </nav>
+      </Dialog>
     </div>
   );
 }

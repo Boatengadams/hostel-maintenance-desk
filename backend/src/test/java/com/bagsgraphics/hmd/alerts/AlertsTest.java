@@ -120,6 +120,15 @@ class AlertsTest extends IntegrationTest {
     }
 
     @Test
+    void streamsCloseWhenTheUserIsDisabled() {
+        UUID u = UUID.randomUUID();
+        live.open(u);
+        live.open(u);
+        live.onUserDisabled(new com.bagsgraphics.hmd.user.UserService.UserDisabled(u));
+        assertThat(live.openStreams(u)).isZero();
+    }
+
+    @Test
     void streamsArePerUserAndCapped() {
         UUID u = UUID.randomUUID();
         for (int i = 0; i < LiveHub.MAX_STREAMS_PER_USER + 3; i++) live.open(u);

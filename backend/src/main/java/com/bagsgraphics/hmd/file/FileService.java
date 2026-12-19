@@ -33,7 +33,11 @@ public class FileService {
     private final AppProperties.Storage cfg;
     private final Tika tika = new Tika();
 
-    public FileService(StoredFileRepository repo, StorageService storage, AuditService audit, AppProperties props) {
+    private final java.util.List<FileInUseCheck> inUseChecks;
+
+    public FileService(StoredFileRepository repo, StorageService storage, AuditService audit, AppProperties props,
+                       java.util.List<FileInUseCheck> inUseChecks) {
+        this.inUseChecks = inUseChecks;
         this.repo = repo;
         this.storage = storage;
         this.audit = audit;
@@ -89,6 +93,11 @@ public class FileService {
     @Transactional
     public void delete(UUID id) {
         StoredFile f = findAllowed(id);
+        for (FileInUseCheck c : inUseChecks) {
+            c.inUse(id).ifPresent(reason -> {
+                throw ApiException.conflict("file_in_use", reason);
+            });
+        }
         repo.delete(f);
         storage.delete(f.getStorageKey());
         audit.record("FILE_DELETED", "file", id.toString(), f.getOriginalName());

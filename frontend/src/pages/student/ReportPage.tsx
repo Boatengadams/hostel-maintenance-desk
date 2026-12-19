@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -36,6 +36,12 @@ export function ReportPage() {
   const [day, setDay] = useState(todayISO(1));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<TicketDetail | null>(null);
+  // Preview URLs are freed when a photo is removed and when the page closes.
+  const previews = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = previews.current;
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, []);
 
   const days = useMemo(
     () =>
@@ -49,8 +55,10 @@ export function ReportPage() {
   const [now] = useState(() => Date.now());
 
   const toggleTime = (iso: string) => {
+    const on = times.includes(iso);
+    if (!on && times.length >= MAX_TIMES) return;
     haptic("tick");
-    setTimes((ts) => (ts.includes(iso) ? ts.filter((t) => t !== iso) : ts.length >= MAX_TIMES ? ts : [...ts, iso].sort()));
+    setTimes((ts) => (on ? ts.filter((t) => t !== iso) : [...ts, iso].sort()));
   };
 
   const addPhotos = async (files: FileList | null) => {
@@ -63,7 +71,9 @@ export function ReportPage() {
         const fd = new FormData();
         fd.append("file", small);
         const res = await api<{ id: string }>("/api/files", { method: "POST", body: fd });
-        setPhotos((p) => [...p, { id: res.id, preview: URL.createObjectURL(small) }]);
+        const preview = URL.createObjectURL(small);
+        previews.current.add(preview);
+        setPhotos((p) => [...p, { id: res.id, preview }]);
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -117,7 +127,11 @@ export function ReportPage() {
                 <button
                   type="button"
                   aria-label={`Remove photo ${i + 1}`}
-                  onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}
+                  onClick={() => {
+                    URL.revokeObjectURL(p.preview);
+                    previews.current.delete(p.preview);
+                    setPhotos((ps) => ps.filter((x) => x.id !== p.id));
+                  }}
                   className="absolute -right-2 -top-2 grid size-7 place-items-center rounded-full bg-ink text-surface"
                 >
                   <Icon name="x" className="size-4" />

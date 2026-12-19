@@ -258,4 +258,23 @@ class TicketTest extends IntegrationTest {
         assertThat(tickets.deleteOldPhotos()).isGreaterThanOrEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from ticket_photos where ticket_id = ?", Integer.class, id)).isZero();
     }
+
+    @Test
+    void attachedPhotosCantBeReusedOrDeletedByTheirUploader() throws Exception {
+        String t = token(newResident(HALL_A, "C06").getEmail(), PASSWORD);
+        String photo = upload(t);
+        report(t, "Mould is growing on the wall above the bed", "[\"" + photo + "\"]");
+        // Re-using it on another report: a clear 400, not a 500.
+        mvc.perform(post("/api/tickets").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":\"Same mould again on the other wall\",\"spot\":\"Wall\",\"photoFileIds\":[\"%s\"],\"preferredWindows\":[%s]}"
+                        .formatted(photo, window(20))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("bad_photo"));
+        // Deleting evidence from a report: refused.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/files/" + photo).header("Authorization", bearer(t)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("file_in_use"));
+        // An unattached upload can still be deleted.
+        String loose = upload(t);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/files/" + loose).header("Authorization", bearer(t)))
+                .andExpect(status().isNoContent());
+    }
 }

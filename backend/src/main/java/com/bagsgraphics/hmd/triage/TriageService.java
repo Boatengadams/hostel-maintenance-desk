@@ -19,7 +19,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -54,9 +53,11 @@ public class TriageService {
     private final AiService ai;
     private final AuditService audit;
     private final ObjectMapper json;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
 
     public TriageService(TriageRepository triage, TicketService tickets, CampusService campus, AiService ai,
-                         AuditService audit, ObjectMapper json) {
+                         AuditService audit, ObjectMapper json, org.springframework.transaction.support.TransactionTemplate tx) {
+        this.tx = tx;
         this.triage = triage;
         this.tickets = tickets;
         this.campus = campus;
@@ -74,7 +75,6 @@ public class TriageService {
     /** Runs after the report is committed, on another thread: a failure here can never lose the ticket (R1). */
     @Async
     @TransactionalEventListener
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onReported(TicketReported event) {
         try {
             classify(event.ticketId());
@@ -83,25 +83,32 @@ public class TriageService {
         }
     }
 
-    @Transactional
+    /**
+     * Not transactional on purpose: the AI call can take seconds, and must not hold a database connection
+     * meanwhile (a burst of reports would starve the pool). Only the final write runs in a short transaction.
+     */
     public TriageDto classify(UUID ticketId) {
-        if (triage.existsById(ticketId)) {
-            return dto(triage.findById(ticketId).orElseThrow());
+        Optional<Triage> existing = triage.findById(ticketId);
+        if (existing.isPresent()) {
+            return dto(existing.get());
         }
         Ticket t = tickets.find(ticketId);
         List<CategoryDto> categories = campus.categories(false);
-        Triage result = fromAi(t, categories).orElseGet(() -> fromKeywords(t)); // slow part, done before locking
-        // Lock and re-read: a manager may have confirmed while the AI was thinking. Their decision always wins.
-        Ticket fresh = tickets.lock(ticketId);
-        Optional<Triage> already = triage.findById(ticketId);
-        if (already.isPresent()) {
-            return dto(already.get());
-        }
-        triage.save(result);
-        if (!fresh.isTriageConfirmed()) {
-            tickets.applyTriage(ticketId, result.getSuggestedCategoryId(), result.getSuggestedPriority(), false);
-        }
-        return dto(result);
+        Triage result = fromAi(t, categories).orElseGet(() -> fromKeywords(t)); // slow part, no transaction
+        Triage saved = tx.execute(status -> {
+            // Lock and re-read: a manager may have confirmed while the AI was thinking. Their decision always wins.
+            Ticket fresh = tickets.lock(ticketId);
+            Optional<Triage> already = triage.findById(ticketId);
+            if (already.isPresent()) {
+                return already.get();
+            }
+            triage.save(result);
+            if (!fresh.isTriageConfirmed()) {
+                tickets.applyTriage(ticketId, result.getSuggestedCategoryId(), result.getSuggestedPriority(), false);
+            }
+            return result;
+        });
+        return dto(saved);
     }
 
     private Optional<Triage> fromAi(Ticket t, List<CategoryDto> categories) {

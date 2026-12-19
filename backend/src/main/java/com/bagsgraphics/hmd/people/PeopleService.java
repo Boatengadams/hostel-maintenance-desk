@@ -46,10 +46,12 @@ public class PeopleService {
     private final RefreshTokenRepository refreshTokens;
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public PeopleService(ResidentRepository residents, ArtisanRepository artisans, UserRepository users, RoleRepository roles,
                          CampusService campus, PasswordEncoder passwordEncoder, RefreshTokenRepository refreshTokens,
-                         JdbcTemplate jdbc, AuditService audit) {
+                         JdbcTemplate jdbc, AuditService audit, org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.residents = residents;
         this.artisans = artisans;
         this.users = users;
@@ -163,6 +165,7 @@ public class PeopleService {
         u.setFullName(req.fullName());
         if (u.isEnabled() && !req.active()) {
             refreshTokens.revokeAllForUser(id, Instant.now());
+            events.publishEvent(new com.bagsgraphics.hmd.user.UserService.UserDisabled(id));
         }
         u.setEnabled(req.active());
         audit.record("ARTISAN_UPDATED", "user", id.toString(), "active=" + req.active());

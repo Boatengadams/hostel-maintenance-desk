@@ -22,7 +22,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Component
 public class LiveHub {
 
-    static final long TIMEOUT_MS = Duration.ofMinutes(30).toMillis();
+    /** Same as the access-token lifetime: the client reconnects with a fresh token, or not at all if signed out. */
+    static final long TIMEOUT_MS = Duration.ofMinutes(15).toMillis();
     static final int MAX_STREAMS_PER_USER = 5;
 
     private final Map<UUID, Set<SseEmitter>> streams = new ConcurrentHashMap<>();
@@ -56,6 +57,13 @@ public class LiveHub {
     @Scheduled(fixedRate = 25_000)
     public void heartbeat() {
         streams.values().forEach(set -> set.forEach(e -> send(e, SseEmitter.event().comment("ping"))));
+    }
+
+    /** A disabled or deactivated user stops receiving events at once. */
+    @org.springframework.context.event.EventListener
+    public void onUserDisabled(com.bagsgraphics.hmd.user.UserService.UserDisabled event) {
+        Set<SseEmitter> mine = streams.remove(event.userId());
+        if (mine != null) mine.forEach(SseEmitter::complete);
     }
 
     int openStreams(UUID userId) {

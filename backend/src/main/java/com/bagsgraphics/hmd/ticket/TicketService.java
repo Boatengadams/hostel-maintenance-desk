@@ -100,7 +100,13 @@ public class TicketService {
         if (new HashSet<>(photoIds).size() != photoIds.size()) {
             throw ApiException.badRequest("bad_photo", "The same photo was attached twice.");
         }
-        photoIds.forEach(id -> files.requireOwnedImage(id, me));
+        photoIds.forEach(id -> {
+            files.requireOwnedImage(id, me);
+            Boolean used = jdbc.queryForObject("select exists (select 1 from ticket_photos where file_id = ?)", Boolean.class, id);
+            if (Boolean.TRUE.equals(used)) {
+                throw ApiException.badRequest("bad_photo", "One of the photos is already attached to another report. Add it again.");
+            }
+        });
 
         Ticket t = tickets.saveAndFlush(new Ticket(me, resident.getRoom(), req.description(), req.spot(), toJson(windows)));
         for (int i = 0; i < photoIds.size(); i++) {

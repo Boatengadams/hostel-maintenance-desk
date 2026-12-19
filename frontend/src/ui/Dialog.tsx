@@ -34,13 +34,17 @@ export function Dialog({
   const descId = useId();
   const phone = useSyncExternalStore(subscribe, isPhone, () => false);
   const drag = useSheetDrag(onClose, phone);
+  const downOnScrim = useRef(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal?.();
+    if (open && !el.open) {
+      drag.reset(); // a sheet dismissed by dragging left its offset in place so it didn't flash back
+      el.showModal?.();
+    }
     if (!open && el.open) el.close?.();
-  }, [open]);
+  }, [open, drag]);
 
   return (
     <dialog
@@ -54,8 +58,14 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
+      onPointerDown={(e) => {
+        downOnScrim.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose(); // tap on the scrim closes
+        // Close only for a press that began AND ended on the scrim. A text selection or drag that started
+        // inside and ended outside also targets the <dialog>, and must not throw away what was typed.
+        if (downOnScrim.current && e.target === e.currentTarget) onClose();
+        downOnScrim.current = false;
       }}
       className={cn(
         "border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40 backdrop:backdrop-blur-[2px]",
