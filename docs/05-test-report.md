@@ -24,6 +24,12 @@ The main journey (`e2e/hmd.spec.ts`) uses three browsers at once:
 4. The artisan on a phone works the job: on the way → started → fixed with a note.
 5. The student rates it 5 stars and the ticket closes.
 
+**Fault catalogue (19 Dec 2026, decisions D3–D12):** backend suite green (`./mvnw verify`, coverage gate met), frontend 35 tests, e2e 7 pass (the journey finds the fault by typing "sparks" and steps through, photos optional).
+- `FaultTest`: catalogue with trade, urgency and search words; "common in your hall" counts; everyday-word search ("no current", "choked"); the AI can only answer with listed names; several faults → separate tickets; a picked fault sets the trade, and details can only **raise** urgency (smoke → Emergency); "Something else" needs 10+ characters; same-fault + "Me too" within a block only; followers see progress only (no name, phone, room, spot, words, times; the reporter's photos return 404); joined reports appear in My tickets, redacted; room history for staff only; admin fault editing; hidden faults can't be reported.
+- `hmd.test.tsx`: two faults step by step (common-in-hall, search, details required, optional photos, time required, one batch request), "Me too" joins instead of sending, "Something else" needs a description.
+- Security review of the first version found "Me too" followers passed the full access check (photos, times, room, artisan's phone). Fixed in `a5b7d19` (follower view, server-decided viewer role).
+- D12: students' own photos stay; the fault list shows icon tiles only (no catalogue photos).
+
 ### Requirement → test
 | Requirement | Tested by |
 |---|---|
