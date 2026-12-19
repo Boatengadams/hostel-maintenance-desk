@@ -102,7 +102,10 @@ test("a fault goes from report to booking to fix to rating", async ({ browser, r
 
   // Student confirms with a rating; the ticket closes.
   await expect(student.getByRole("heading", { name: "Is it fixed?" })).toBeVisible({ timeout: 10_000 });
-  await student.getByLabel("5 stars").check({ force: true }); // the radio is visually hidden behind its star
+  // Tap the visible star, as a person would (the radio itself is visually hidden). A normal click waits for the
+  // card to finish arriving, so it can't land mid-animation.
+  await student.locator("label", { hasText: "5 stars" }).click();
+  await expect(student.getByLabel("5 stars")).toBeChecked();
   await student.getByRole("button", { name: "Yes, it's fixed" }).click();
   await expect(student.getByRole("heading", { name: "Thank you" })).toBeVisible();
   await student.getByRole("button", { name: "Done" }).click();

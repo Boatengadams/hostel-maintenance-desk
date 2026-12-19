@@ -12,7 +12,7 @@ export function StarRating({ value, onChange, name = "rating" }: { value: number
           <input type="radio" name={name} value={n} checked={value === n} onChange={() => (haptic("tick"), onChange(n))} className="peer sr-only" />
           <span
             className={cn(
-              "block rounded-full transition-[color,transform] duration-300 [transition-timing-function:var(--ease-spring-bounce)] active:scale-90 peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
+              "press block rounded-full transition-[color,scale] duration-300 [transition-timing-function:var(--ease-spring-bounce)] peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
               n <= value ? "scale-110 text-[#f5b301]" : "text-line-strong",
             )}
           >

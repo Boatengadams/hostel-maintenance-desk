@@ -5,7 +5,7 @@ import { Wave } from "./Wave";
 function Mark() {
   return (
     <div className="flex items-center gap-2.5 font-bold tracking-tight">
-      <span className="liquid grid size-10 place-items-center rounded-2xl bg-accent text-on-accent">
+      <span className="liquid magnetic relative grid size-10 place-items-center rounded-2xl bg-accent text-on-accent">
         <Icon name="tool" className="size-5" weight="bold" />
       </span>
       <span className="leading-tight">
@@ -56,7 +56,7 @@ export function AuthLayout() {
 /** Illustration only: a ticket as the student sees it, using the demo case from the group's brief. */
 function TicketPreview() {
   return (
-    <div aria-hidden="true" className="mt-10 max-w-sm rounded-[1.75rem] border border-white/15 bg-white/10 p-5 shadow-pop backdrop-blur-xl">
+    <div aria-hidden="true" className="liquid-light tilt relative mt-10 max-w-sm rounded-[1.75rem] border border-white/15 bg-white/10 p-5 shadow-pop backdrop-blur-xl">
       <div className="flex items-center justify-between text-sm">
         <span className="font-mono text-on-brand-muted">HMD-0042</span>
         <span className="rounded-full bg-accent-bright/20 px-2.5 py-0.5 text-xs font-semibold text-accent-bright">Emergency</span>

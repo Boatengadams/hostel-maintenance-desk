@@ -3,15 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../auth/AuthProvider";
 import { api } from "../lib/api";
 import { useLiveUpdates } from "../lib/live";
-import { useState } from "react";
-import { Dialog, Icon, cn } from "../ui";
+import { useRef, useState } from "react";
+import { Dialog, Icon, cn, useSlidingIndicator } from "../ui";
 import { appName, nav } from "./nav";
 import { Wave } from "./Wave";
 
 function Wordmark() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-      <span aria-hidden="true" className="liquid grid size-9 place-items-center rounded-xl bg-accent text-on-accent">
+      <span aria-hidden="true" className="liquid magnetic relative grid size-9 place-items-center rounded-xl bg-accent text-on-accent">
         <Icon name="tool" className="size-[18px]" weight="bold" />
       </span>
       <span className="leading-tight text-on-brand">
@@ -40,6 +40,11 @@ export function AppShell() {
   const tabs = needsMore ? mobile.slice(0, 4) : mobile;
   const more = items.filter((i) => !tabs.includes(i));
   const [moreOpen, setMoreOpen] = useState(false);
+  // One liquid pill per menu that slides to the current page.
+  const side = useRef<HTMLElement>(null);
+  const sidePill = useSlidingIndicator(side, pathname);
+  const bar = useRef<HTMLUListElement>(null);
+  const lens = useSlidingIndicator<HTMLLIElement>(bar, pathname, 3);
 
   const signOut = async () => {
     await logout();
@@ -56,7 +61,8 @@ export function AppShell() {
         <div className="flex h-16 items-center px-5">
           <Wordmark />
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+        <nav ref={side} aria-label="Main" className="relative isolate flex flex-1 flex-col gap-1 overflow-y-auto p-3">
+          <span ref={sidePill} aria-hidden="true" className="liquid pointer-events-none absolute -z-10 rounded-full bg-accent opacity-0" />
           {items.map((item) => (
             <NavLink
               key={item.to}
@@ -64,8 +70,8 @@ export function AppShell() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors",
-                  isActive ? "liquid bg-accent text-on-accent" : "text-on-brand-muted hover:bg-white/8 hover:text-on-brand",
+                  "press flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors duration-300",
+                  isActive ? "text-on-accent" : "text-on-brand-muted hover:bg-white/8 hover:text-on-brand",
                 )
               }
             >
@@ -87,7 +93,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={signOut}
-            className="mt-2 flex h-9 w-full items-center gap-2 rounded-full px-2 text-sm font-semibold text-on-brand-muted transition-[color,background-color,transform] duration-100 hover:bg-white/8 hover:text-on-brand active:scale-[0.97]"
+            className="press mt-2 flex h-9 w-full items-center gap-2 rounded-full px-2 text-sm font-semibold text-on-brand-muted transition-colors hover:bg-white/8 hover:text-on-brand"
           >
             <Icon name="logout" className="size-4" /> Sign out
           </button>
@@ -110,20 +116,22 @@ export function AppShell() {
       </div>
 
       <nav aria-label="Tabs" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 lg:hidden">
-        <ul className="glass-navy mx-auto flex max-w-md justify-around rounded-full px-2">
+        <ul ref={bar} className="glass-navy relative isolate mx-auto flex max-w-md justify-around rounded-full px-2">
+          <li ref={lens} aria-hidden="true" className="lens pointer-events-none absolute -z-10 rounded-full opacity-0" />
           {tabs.map((t) => (
             <li key={t.to} className="flex-1">
               <NavLink
                 to={t.to}
                 end={t.end}
+                data-no-indicator={t.to === "/report" ? "" : undefined}
                 className={({ isActive }) =>
-                  cn("relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-transform duration-100 active:scale-90", isActive ? "text-accent-bright" : "text-on-brand-muted")
+                  cn("press relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-colors duration-300", isActive ? "text-accent-bright" : "text-on-brand-muted")
                 }
               >
                 {({ isActive }) => (
                   <>
                     {t.to === "/report" ? (
-                      <span className="liquid -mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-canvas">
+                      <span className="liquid magnetic relative -mt-6 grid size-13 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-canvas">
                         <Icon name="plus" className="size-6" weight="bold" />
                       </span>
                     ) : (
@@ -143,7 +151,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => setMoreOpen(true)}
-                className="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-on-brand-muted transition-transform duration-100 active:scale-90"
+                className="press flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-on-brand-muted"
               >
                 <Icon name="more" className="size-6" />
                 More

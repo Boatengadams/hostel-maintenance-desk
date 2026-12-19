@@ -212,13 +212,137 @@
   }
 }
 
+/* ===================== Live liquid glass (pointer light, rim, press, magnetic, tilt) =====================
+ * lib/liquid.ts writes --mx/--my/--lit (and --tx/--ty, --px/--py) on the surface under the pointer; everything
+ * visual is here. These rules are unlayered on purpose: they win over per-element Tailwind transition utilities.
+ * The base reduced-motion rule (!important) still turns the movement off.
+ */
+
+/* Specular light that follows the pointer (and blooms under a finger on touch). */
+.liquid::after,
+.glass::after,
+.glass-navy::after,
+.liquid-light::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(var(--light-size, 8rem) circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.1) 42%, transparent 70%);
+  mix-blend-mode: normal;
+  opacity: var(--lit, 0);
+  transition: opacity 350ms ease;
+}
+.glass-navy::after,
+.liquid-light::after {
+  --light-size: 11rem;
+  background: radial-gradient(var(--light-size) circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05) 45%, transparent 70%);
+  mix-blend-mode: normal;
+}
+/* Rim light: the edge nearest the pointer catches the light, like the thick rim of a glass pill. */
+.liquid::before,
+.glass-navy::before,
+.liquid-light::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.25px;
+  pointer-events: none;
+  background: radial-gradient(6rem circle at var(--mx, 50%) var(--my, 0%), rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--lit, 0);
+  transition: opacity 350ms ease;
+}
+
+/* Magnetic: the element leans a few px toward the cursor, and springs back when it leaves. */
+.magnetic {
+  translate: var(--tx, 0px) var(--ty, 0px);
+  transition:
+    translate 500ms var(--ease-spring),
+    scale var(--dur-spring) var(--ease-spring-bounce);
+}
+
+/* Press: responds on pointer-down (fast), releases on a bouncy spring. Liquid buttons squash like a drop. */
+.press {
+  transition:
+    scale var(--dur-spring) var(--ease-spring-bounce),
+    translate 500ms var(--ease-spring),
+    color 250ms ease,
+    background-color 250ms ease,
+    border-color 250ms ease,
+    filter 250ms ease,
+    opacity 200ms ease;
+}
+.press:active:not(:disabled) {
+  scale: 0.95;
+  transition-duration: 90ms, 500ms, 250ms, 250ms, 250ms, 250ms, 200ms;
+  transition-timing-function: ease-out, var(--ease-spring), ease, ease, ease, ease, ease;
+}
+.press.liquid:active:not(:disabled) {
+  scale: 1.03 0.92;
+}
+@media (hover: hover) {
+  .press.liquid:hover:not(:disabled) {
+    filter: brightness(1.07) saturate(1.06);
+  }
+}
+
+/* Gentle 3D tilt toward the pointer (the sign-in ticket card). */
+.tilt {
+  transform: perspective(900px) rotateX(calc(var(--py, 0) * -8deg)) rotateY(calc(var(--px, 0) * 10deg));
+  transition: transform 700ms var(--ease-spring);
+}
+
+/* The glass lens that slides along the phone tab bar under the current tab. */
+.lens {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.06));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    inset 0 -6px 12px -8px rgb(255 138 156 / 0.5),
+    0 8px 18px -10px rgb(0 0 0 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magnetic,
+  .press:active:not(:disabled) {
+    translate: none;
+    scale: none;
+  }
+  .tilt {
+    transform: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .liquid::after,
+  .glass::after,
+  .glass-navy::after,
+  .liquid-light::after {
+    display: none;
+  }
+}
+
 /* Route content arrives with a short rise (state change), never on every re-render. */
 @keyframes enter {
   from { opacity: 0; transform: translateY(8px); }
 }
 .page-enter {
-  animation: enter 380ms var(--ease-spring) both;
+  animation: fade-only 200ms ease-out both;
 }
+/* The page's sections rise in one after another (a short cascade, once per page). */
+.page-enter > * > :not(dialog):nth-child(-n + 8) {
+  animation: enter 520ms var(--ease-spring) both;
+}
+.page-enter > * > :nth-child(2) { animation-delay: 40ms; }
+.page-enter > * > :nth-child(3) { animation-delay: 80ms; }
+.page-enter > * > :nth-child(4) { animation-delay: 120ms; }
+.page-enter > * > :nth-child(5) { animation-delay: 160ms; }
+.page-enter > * > :nth-child(6) { animation-delay: 200ms; }
+.page-enter > * > :nth-child(7) { animation-delay: 230ms; }
+.page-enter > * > :nth-child(8) { animation-delay: 260ms; }
 
 /* Dialogs: materialise (scale + blur + fade) from where they sit; the scrim fades. Pure CSS, no JS. */
 /* fill-mode backwards: the animation lets go when done, so a drag can take over the transform */
@@ -269,7 +393,7 @@ dialog[open]::backdrop {
 
 /* Reduced motion: keep comprehension (fades), drop travel, scale and bounce. */
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .toast-in, .pop-in, dialog[open] {
+  .page-enter, .page-enter > * > *, .toast-in, .pop-in, dialog[open] {
     animation-name: fade-only !important;
     animation-duration: 160ms !important;
   }
