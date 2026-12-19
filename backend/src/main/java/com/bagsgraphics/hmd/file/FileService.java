@@ -35,10 +35,12 @@ public class FileService {
     static final int MAX_UPLOADS_PER_DAY = 30;
 
     private final java.util.List<FileInUseCheck> inUseChecks;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public FileService(StoredFileRepository repo, StorageService storage, AuditService audit, AppProperties props,
-                       java.util.List<FileInUseCheck> inUseChecks) {
+                       java.util.List<FileInUseCheck> inUseChecks, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.inUseChecks = inUseChecks;
+        this.jdbc = jdbc;
         this.repo = repo;
         this.storage = storage;
         this.audit = audit;
@@ -58,7 +60,13 @@ public class FileService {
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("empty_file", "Choose a file to upload.");
         }
-        if (repo.countByOwnerIdAndCreatedAtAfter(ownerId, Instant.now().minus(java.time.Duration.ofDays(1))) >= MAX_UPLOADS_PER_DAY) {
+        // Daily cap counts UPLOADS (audit log), not files kept: deleting a loose upload doesn't give the slot back.
+        // A per-owner lock (held to the end of this transaction) makes parallel uploads count one after another.
+        jdbc.queryForObject("select pg_advisory_xact_lock(hashtextextended(?, 0))", Object.class, "upload:" + ownerId);
+        Integer uploadsToday = jdbc.queryForObject("""
+                select count(*) from audit_events where action = 'FILE_UPLOADED' and actor_id = ? and created_at > ?
+                """, Integer.class, ownerId, java.sql.Timestamp.from(Instant.now().minus(java.time.Duration.ofDays(1))));
+        if (uploadsToday != null && uploadsToday >= MAX_UPLOADS_PER_DAY) {
             throw ApiException.conflict("too_many_uploads", "You have uploaded too many files today. Try again tomorrow.");
         }
         if (file.getSize() > cfg.maxBytes()) {
@@ -79,7 +87,8 @@ public class FileService {
         storage.put(key, bytes);
         StoredFile saved = repo.save(new StoredFile(ownerId, cleanName(file.getOriginalFilename()), detected,
                 bytes.length, Tokens.sha256(bytes), key));
-        audit.record("FILE_UPLOADED", "file", saved.getId().toString(), detected + ", " + bytes.length + " bytes");
+        // Committed at once (own transaction), so the next upload in line already counts it.
+        audit.recordAs(ownerId, null, "FILE_UPLOADED", "file", saved.getId().toString(), detected + ", " + bytes.length + " bytes");
         return FileResponse.from(saved);
     }
 

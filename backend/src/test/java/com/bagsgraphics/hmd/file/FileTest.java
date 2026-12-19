@@ -20,6 +20,8 @@ import com.bagsgraphics.hmd.user.User;
 
 class FileTest extends IntegrationTest {
 
+    @org.springframework.beans.factory.annotation.Autowired FileService files;
+
     /** A real 1×1 PNG. */
     static final byte[] PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
@@ -82,12 +84,46 @@ class FileTest extends IntegrationTest {
         mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", PNG))
                 .header("Authorization", bearer(token(newUser().getEmail(), PASSWORD)))).andExpect(status().isForbidden());
         User r = newResident(HALL_B, "A03");
+        String t = token(r.getEmail(), PASSWORD);
+        // Earlier uploads today (as recorded in the audit log), all but one slot used.
         jdbc.update("""
-                insert into files (id, owner_id, original_name, content_type, size_bytes, sha256, storage_key, created_at, updated_at)
-                select gen_random_uuid(), ?, 'x.png', 'image/png', 1, 'x', 'k-' || gen_random_uuid(), now(), now() from generate_series(1, ?)
-                """, r.getId(), FileService.MAX_UPLOADS_PER_DAY);
+                insert into audit_events (id, created_at, actor_id, action, target_type)
+                select gen_random_uuid(), now(), ?, 'FILE_UPLOADED', 'file' from generate_series(1, ?)
+                """, r.getId(), FileService.MAX_UPLOADS_PER_DAY - 1);
+        String last = JsonPath.read(mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", PNG))
+                .header("Authorization", bearer(t))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // Deleting it doesn't give the slot back.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/files/" + last)
+                .header("Authorization", bearer(t))).andExpect(status().isNoContent());
         mvc.perform(multipart("/api/files").file(new MockMultipartFile("file", "cat.png", "image/png", PNG))
-                .header("Authorization", bearer(token(r.getEmail(), PASSWORD))))
+                .header("Authorization", bearer(t)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("too_many_uploads"));
+    }
+
+    @Test
+    void parallelUploadsCantPassTheCapTogether() throws Exception {
+        User r = newResident(HALL_B, "A04");
+        jdbc.update("""
+                insert into audit_events (id, created_at, actor_id, action, target_type)
+                select gen_random_uuid(), now(), ?, 'FILE_UPLOADED', 'file' from generate_series(1, ?)
+                """, r.getId(), FileService.MAX_UPLOADS_PER_DAY - 2);
+        var ok = new java.util.concurrent.atomic.AtomicInteger();
+        var go = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 8; i++) {
+                pool.submit(() -> {
+                    go.await();
+                    try {
+                        files.upload(r.getId(), new MockMultipartFile("file", "cat.png", "image/png", PNG));
+                        ok.incrementAndGet();
+                    } catch (com.bagsgraphics.hmd.common.ApiException refused) {
+                        // expected for all but two
+                    }
+                    return null;
+                });
+            }
+            go.countDown();
+        }
+        org.assertj.core.api.Assertions.assertThat(ok.get()).isEqualTo(2);
     }
 }
