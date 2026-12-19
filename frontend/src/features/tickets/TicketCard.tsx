@@ -10,7 +10,7 @@ export function TicketCard({ t, href, showRoom = false }: { t: TicketSummary; hr
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-xs text-ink-subtle">{t.number}</p>
-          <p className="mt-0.5 truncate font-semibold">{t.category ?? "Being sorted"} · {t.spot}</p>
+          <p className="mt-0.5 truncate font-semibold">{t.fault ?? t.category ?? "Being sorted"} · {t.spot}</p>
           <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted">
             {showRoom && (
               <>
@@ -28,6 +28,7 @@ export function TicketCard({ t, href, showRoom = false }: { t: TicketSummary; hr
         )}
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
+        {t.meToo > 0 && <Badge>+{t.meToo} same fault</Badge>}
         <StatusBadge status={t.status} />
         <PriorityBadge priority={t.priority} confirmed={t.triageConfirmed} />
         {t.overdue && <Badge tone="danger">Overdue</Badge>}

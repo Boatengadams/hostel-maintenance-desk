@@ -92,8 +92,11 @@ class TicketTest extends IntegrationTest {
         String t = token(newResident(HALL_A, "A06").getEmail(), PASSWORD);
         mvc.perform(post("/api/tickets").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"description\":\"Short\",\"spot\":\"x\",\"preferredWindows\":[]}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.description").exists())
-                .andExpect(jsonPath("$.errors.preferredWindows").exists());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.preferredWindows").exists());
+        // "Something else" (no fault picked) needs at least 10 characters; checked once the shape is valid.
+        mvc.perform(post("/api/tickets").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"description\":\"Short\",\"spot\":\"x\",\"preferredWindows\":[" + window(30) + "]}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("description_required"));
         mvc.perform(post("/api/tickets").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"description\":\"The tap in the bathroom drips all night\",\"spot\":\"Bathroom\",\"preferredWindows\":[%s]}".formatted(window(-48))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("bad_window"));

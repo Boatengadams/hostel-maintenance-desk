@@ -29,6 +29,10 @@ export interface TicketSummary {
   dueAt: string | null;
   overdue: boolean;
   photoCount: number;
+  /** The catalogue fault picked, or null for "Something else". */
+  fault: string | null;
+  /** Students in the same block who said "me too". */
+  meToo: number;
 }
 
 export interface LogEntry {
@@ -64,6 +68,36 @@ export interface TicketDetail {
   log: LogEntry[];
   isReporter: boolean;
   canManage: boolean;
+  faultTypeId: string | null;
+  fault: string | null;
+  meToo: number;
+}
+
+/** One entry in the fault catalogue students pick from. */
+export interface Fault {
+  id: string;
+  name: string;
+  categoryId: string;
+  category: string | null;
+  defaultPriority: Priority;
+  keywords: string[];
+  icon: string;
+  photoUrl: string | null;
+  photoCredit: string | null;
+  sortOrder: number;
+  active: boolean;
+  /** Reports of this fault in the student's hall in the last 60 days. */
+  recentInHall: number;
+}
+
+export interface SimilarTicket {
+  id: string;
+  number: string;
+  fault: string | null;
+  block: string;
+  createdAt: string;
+  meToo: number;
+  mine: boolean;
 }
 
 export interface Triage {

@@ -35,4 +35,6 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     @Query("select t from Ticket t where t.status = com.bagsgraphics.hmd.ticket.TicketStatus.FIXED and t.fixedAt < :before")
     List<Ticket> fixedBefore(@Param("before") Instant before);
+
+    List<Ticket> findTop10ByRoomIdAndIdNotOrderByCreatedAtDesc(UUID roomId, UUID id);
 }

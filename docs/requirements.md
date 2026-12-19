@@ -92,3 +92,18 @@ Payments to artisans · spare-parts stock and costs · SMS gateway (WhatsApp lin
 - **D1 Sign-up:** anyone with an `@st.knust.edu.gh` email may create a student account. The account works only after they click a link sent to that address (valid 24 hours). Manager, artisan and admin accounts are created by an admin.
 - **D2 Manager scope:** a manager is linked to one or more hostels and sees and acts only on those (R9). An admin sees everything.
 - **D3 Scope:** approved as written, including every [BG] addition.
+
+## 10. Decisions by BAGS (19 December 2026): fault catalogue
+Added after the build, on BAGS's request. Not in the group's design; recorded here so the client can see what changed.
+
+| # | Decision | What it means |
+|---|---|---|
+| D3 | **Students pick faults from a list** instead of describing from scratch (search by everyday words, e.g. "no current", "choked") | `fault_types` catalogue (43 faults drafted by BAGSGRAPHICS, BAGS to approve). Each fault sets the trade and usual urgency |
+| D4 | **AI role: check + search** | The AI reads the student's extra details and photos and can only **raise** the urgency (never lower it); it writes the safety tip and tools. When typed words match nothing, it suggests the closest listed faults (it cannot invent one). Fallback without a key: keywords |
+| D5 | **"Something else"** stays | Free description (10+ characters), sorted by the AI or keywords as before |
+| D6 | **Several faults in one report** | Sent together, saved as one ticket each (own trade, artisan, booking); the 10-a-day limit counts each fault |
+| D7 | **Photos**: free-licence only (Unsplash, Pexels, Wikimedia Commons via Openverse), credited in `docs/photo-credits.md`; no photos from Google, Pinterest, Instagram or other social media (copyright). Faults without a good free photo show an icon tile until the hall uploads its own | Admins upload or replace photos in Hostels & trades → Faults |
+| D8 | **Same-fault warning + "Me too"** | Open report of the same fault in the same hostel block in the last 7 days → the student can join it instead of filing a duplicate; joined students can follow it (without the reporter's name or phone) |
+| D9 | **Common in your hall** | The picker lists the faults most reported in the student's hall in the last 60 days first |
+| D10 | **Room history** | Managers and the booked artisan see earlier faults in the same room on the ticket page |
+| D11 | **Step-by-step report** | Faults → details → photos (optional) → when you're in, with a progress bar |

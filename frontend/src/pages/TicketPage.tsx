@@ -11,6 +11,7 @@ import {
   statusLabel,
   type Booking,
   type TicketDetail,
+  type TicketSummary,
   type Triage,
 } from "../lib/hmd";
 import { AuthImage } from "../features/tickets/AuthImage";
@@ -54,6 +55,12 @@ export function TicketPage() {
           <StatusBadge status={t.status} />
           <PriorityBadge priority={t.priority} confirmed={t.triageConfirmed} />
           {t.overdue && <Badge tone="danger">Overdue</Badge>}
+          {t.fault && <Badge>{t.fault}</Badge>}
+          {t.meToo > 0 && (
+            <Badge tone="accent">
+              {t.meToo} {t.meToo === 1 ? "other student has" : "other students have"} this too
+            </Badge>
+          )}
         </div>
         <h1 className="mt-2 text-xl font-bold tracking-tight sm:text-2xl">{t.description}</h1>
         <p className="mt-1 flex items-center gap-1 text-sm text-ink-muted">
@@ -116,6 +123,8 @@ export function TicketPage() {
           <BookingPanel ticket={t} current={b} />
         </div>
       )}
+
+      {!t.isReporter && <RoomHistory ticket={t} />}
 
       {t.photoPositions.length > 0 && (
         <Card title="Photos">
@@ -276,5 +285,37 @@ function CancelTicket({ ticket }: { ticket: TicketDetail }) {
         </Field>
       </Dialog>
     </div>
+  );
+}
+
+/** Staff only (the server enforces it): earlier faults in the same room, e.g. the third socket fault this term. */
+function RoomHistory({ ticket }: { ticket: TicketDetail }) {
+  const history = useQuery({
+    queryKey: ["ticket", ticket.id, "room-history"],
+    queryFn: () => api<TicketSummary[]>(`/api/tickets/${ticket.id}/room-history`),
+    retry: false,
+  });
+  if (!history.data || history.data.length === 0) return null;
+  const same = ticket.fault ? history.data.filter((h) => h.fault === ticket.fault).length : 0;
+  return (
+    <Card title={`Earlier in Room ${ticket.room.roomNo}`}>
+      {same > 0 && (
+        <p className="mb-3 rounded-control bg-warning-soft px-3 py-2 text-sm font-semibold text-warning">
+          {same === 1 ? "This fault happened here once before." : `This fault happened here ${same} times before.`}
+        </p>
+      )}
+      <ul className="flex flex-col divide-y divide-line">
+        {history.data.map((h) => (
+          <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="font-mono text-xs text-ink-subtle">{h.number}</span>{" "}
+              <span className="font-medium">{h.fault ?? h.category ?? "Not sorted"}</span>
+              <span className="block text-xs text-ink-subtle">{formatWhen(h.createdAt)}</span>
+            </span>
+            <StatusBadge status={h.status} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

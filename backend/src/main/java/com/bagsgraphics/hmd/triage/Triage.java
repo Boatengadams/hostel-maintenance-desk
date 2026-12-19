@@ -20,7 +20,8 @@ import com.bagsgraphics.hmd.campus.Priority;
 @Table(name = "triage")
 public class Triage {
 
-    public enum Source { AI, KEYWORDS, MANUAL }
+    /** FAULT: trade and urgency from the catalogue fault the student picked (urgency possibly raised by words or AI). */
+    public enum Source { AI, KEYWORDS, MANUAL, FAULT }
 
     @Id
     private UUID ticketId;

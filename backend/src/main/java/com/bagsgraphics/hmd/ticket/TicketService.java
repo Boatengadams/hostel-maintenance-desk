@@ -28,12 +28,16 @@ import com.bagsgraphics.hmd.campus.Room;
 import com.bagsgraphics.hmd.common.ApiException;
 import com.bagsgraphics.hmd.common.CurrentUser;
 import com.bagsgraphics.hmd.common.PageResponse;
+import com.bagsgraphics.hmd.fault.FaultService;
+import com.bagsgraphics.hmd.fault.FaultType;
 import com.bagsgraphics.hmd.file.FileService;
 import com.bagsgraphics.hmd.file.FileService.FileContent;
 import com.bagsgraphics.hmd.people.PeopleService;
 import com.bagsgraphics.hmd.people.Resident;
 import com.bagsgraphics.hmd.ticket.TicketDtos.LogEntry;
+import com.bagsgraphics.hmd.ticket.TicketDtos.ReportItem;
 import com.bagsgraphics.hmd.ticket.TicketDtos.ReportRequest;
+import com.bagsgraphics.hmd.ticket.TicketDtos.SimilarTicket;
 import com.bagsgraphics.hmd.ticket.TicketDtos.RoomInfo;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketDetail;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketSummary;
@@ -55,6 +59,7 @@ public class TicketService {
     static final Duration WINDOW = Duration.ofHours(2);
     static final Duration AUTO_CLOSE_AFTER = Duration.ofDays(5);
     static final Duration PHOTO_RETENTION = Duration.ofDays(365);
+    static final Duration SIMILAR_WITHIN = Duration.ofDays(7);
 
     private final TicketRepository tickets;
     private final TicketStatusLogRepository log;
@@ -66,10 +71,11 @@ public class TicketService {
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
     private final List<TicketViewerCheck> viewerChecks;
+    private final FaultService faults;
 
     public TicketService(TicketRepository tickets, TicketStatusLogRepository log, PeopleService people, CampusService campus,
                          FileService files, UserRepository users, JdbcTemplate jdbc, ObjectMapper json,
-                         ApplicationEventPublisher events, List<TicketViewerCheck> viewerChecks) {
+                         ApplicationEventPublisher events, List<TicketViewerCheck> viewerChecks, FaultService faults) {
         this.tickets = tickets;
         this.log = log;
         this.people = people;
@@ -80,27 +86,35 @@ public class TicketService {
         this.json = json;
         this.events = events;
         this.viewerChecks = viewerChecks;
+        this.faults = faults;
     }
 
     // ---------- student ----------
     /** FR2 + R1: saved first; triage happens after commit and can never lose the report. */
     @Transactional
     public TicketDetail report(ReportRequest req) {
+        return reportMany(List.of(new ReportItem(req.faultTypeId(), req.description(), req.spot(), req.photoFileIds())),
+                req.preferredWindows()).get(0);
+    }
+
+    /** Several faults at once: one ticket each (own trade, artisan and booking), all or none saved. */
+    @Transactional
+    public List<TicketDetail> reportMany(List<ReportItem> items, List<Window> preferredWindows) {
         UUID me = CurrentUser.requireId();
         Resident resident = people.resident(me)
                 .orElseThrow(() -> ApiException.conflict("profile_required", "Add your hostel and room before reporting a fault."));
         Instant now = Instant.now();
         // Lock this student's profile row so parallel reports are counted one after another (no limit bypass by racing).
         jdbc.queryForObject("select user_id from residents where user_id = ? for update", UUID.class, me);
-        if (tickets.countByReporterIdAndCreatedAtAfter(me, now.minus(Duration.ofDays(1))) >= MAX_REPORTS_PER_DAY) {
+        if (tickets.countByReporterIdAndCreatedAtAfter(me, now.minus(Duration.ofDays(1))) + items.size() > MAX_REPORTS_PER_DAY) {
             throw ApiException.conflict("too_many_reports", "You can report at most " + MAX_REPORTS_PER_DAY + " faults a day.");
         }
-        List<Window> windows = normaliseWindows(req.preferredWindows(), now);
-        List<UUID> photoIds = req.photoFileIds() == null ? List.of() : req.photoFileIds();
-        if (new HashSet<>(photoIds).size() != photoIds.size()) {
+        List<Window> windows = normaliseWindows(preferredWindows, now);
+        List<UUID> allPhotos = items.stream().flatMap(i -> i.photoFileIds() == null ? java.util.stream.Stream.empty() : i.photoFileIds().stream()).toList();
+        if (new HashSet<>(allPhotos).size() != allPhotos.size()) {
             throw ApiException.badRequest("bad_photo", "The same photo was attached twice.");
         }
-        photoIds.forEach(id -> {
+        allPhotos.forEach(id -> {
             files.requireOwnedImage(id, me);
             Boolean used = jdbc.queryForObject("select exists (select 1 from ticket_photos where file_id = ?)", Boolean.class, id);
             if (Boolean.TRUE.equals(used)) {
@@ -108,13 +122,92 @@ public class TicketService {
             }
         });
 
-        Ticket t = tickets.saveAndFlush(new Ticket(me, resident.getRoom(), req.description(), req.spot(), toJson(windows)));
-        for (int i = 0; i < photoIds.size(); i++) {
-            jdbc.update("insert into ticket_photos (ticket_id, file_id, position) values (?, ?, ?)", t.getId(), photoIds.get(i), i + 1);
+        List<TicketDetail> out = new ArrayList<>();
+        for (ReportItem item : items) {
+            FaultType fault = item.faultTypeId() == null ? null : faults.require(item.faultTypeId());
+            String details = item.description() == null ? "" : item.description().strip();
+            if (fault == null && (details.length() < 10 || details.length() > 1000)) {
+                throw ApiException.badRequest("description_required", "Describe the fault in 10 to 1000 characters.");
+            }
+            String description = fault == null ? details : details.isEmpty() ? fault.getName() : fault.getName() + ": " + details;
+            if (description.length() > 1000) {
+                description = description.substring(0, 1000);
+            }
+            Ticket t = tickets.saveAndFlush(new Ticket(me, resident.getRoom(), fault == null ? null : fault.getId(), description,
+                    item.spot(), toJson(windows)));
+            List<UUID> photoIds = item.photoFileIds() == null ? List.of() : item.photoFileIds();
+            for (int i = 0; i < photoIds.size(); i++) {
+                jdbc.update("insert into ticket_photos (ticket_id, file_id, position) values (?, ?, ?)", t.getId(), photoIds.get(i), i + 1);
+            }
+            log.save(new TicketStatusLogEntry(t.getId(), null, TicketStatus.OPEN, me, null, now));
+            events.publishEvent(new TicketReported(t.getId()));
+            out.add(detail(t, me));
         }
-        log.save(new TicketStatusLogEntry(t.getId(), null, TicketStatus.OPEN, me, null, now));
-        events.publishEvent(new TicketReported(t.getId()));
-        return detail(t, me);
+        return out;
+    }
+
+    /** Open reports of the same fault in the student's block from the last week ("Same fault nearby?"). */
+    @Transactional(readOnly = true)
+    public List<SimilarTicket> similar(UUID faultTypeId) {
+        UUID me = CurrentUser.requireId();
+        Resident resident = people.resident(me).orElse(null);
+        if (resident == null || faultTypeId == null) {
+            return List.of();
+        }
+        Room room = resident.getRoom();
+        List<UUID> ids = jdbc.queryForList("""
+                select t.id from tickets t join rooms r on r.id = t.room_id
+                where t.fault_type_id = ? and r.hostel_id = ? and r.block = ?
+                  and t.status not in ('FIXED', 'CLOSED', 'CANCELLED') and t.created_at > ?
+                order by t.created_at desc limit 5
+                """, UUID.class, faultTypeId, room.getHostel().getId(), room.getBlock(),
+                java.sql.Timestamp.from(Instant.now().minus(SIMILAR_WITHIN)));
+        return tickets.findAllById(ids).stream()
+                .sorted(java.util.Comparator.comparing(Ticket::getCreatedAt).reversed())
+                .map(t -> similarOf(t, me)).toList();
+    }
+
+    /** "Me too": the student has the same fault as an open report in their block; no duplicate ticket. */
+    @Transactional
+    public SimilarTicket meToo(UUID id) {
+        UUID me = CurrentUser.requireId();
+        Resident resident = people.resident(me)
+                .orElseThrow(() -> ApiException.conflict("profile_required", "Add your hostel and room first."));
+        Ticket t = lock(id);
+        Room mine = resident.getRoom();
+        boolean sameBlock = t.getRoom().getHostel().getId().equals(mine.getHostel().getId()) && t.getRoom().getBlock().equals(mine.getBlock());
+        boolean open = !Set.of(TicketStatus.FIXED, TicketStatus.CLOSED, TicketStatus.CANCELLED).contains(t.getStatus());
+        if (!sameBlock || t.getFaultTypeId() == null) {
+            throw ApiException.notFound("Ticket");
+        }
+        if (!open) {
+            throw ApiException.conflict("not_open", "That report is already fixed or closed. Report your fault instead.");
+        }
+        if (!t.getReporterId().equals(me)) {
+            jdbc.update("insert into ticket_me_too (ticket_id, user_id, created_at) values (?, ?, now()) on conflict do nothing", id, me);
+        }
+        return similarOf(t, me);
+    }
+
+    /** Staff only: other faults in the same room, newest first (e.g. the third socket fault this term). */
+    @Transactional(readOnly = true)
+    public List<TicketSummary> roomHistory(UUID id) {
+        UUID me = CurrentUser.requireId();
+        if (!CurrentUser.hasAuthority("tickets:manage") && !CurrentUser.hasAuthority("jobs:work")) {
+            throw ApiException.notFound("Ticket");
+        }
+        Ticket t = requireViewable(id, me);
+        List<Ticket> past = tickets.findTop10ByRoomIdAndIdNotOrderByCreatedAtDesc(t.getRoom().getId(), t.getId());
+        return past.stream().map(summarizer(past)).toList();
+    }
+
+    private SimilarTicket similarOf(Ticket t, UUID me) {
+        Integer count = jdbc.queryForObject("select count(*) from ticket_me_too where ticket_id = ?", Integer.class, t.getId());
+        Boolean joined = jdbc.queryForObject("select exists (select 1 from ticket_me_too where ticket_id = ? and user_id = ?)",
+                Boolean.class, t.getId(), me);
+        String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName).orElse(null);
+        return new SimilarTicket(t.getId(), t.label(), fault, t.getRoom().getBlock(), t.getCreatedAt(), count == null ? 0 : count,
+                t.getReporterId().equals(me) || Boolean.TRUE.equals(joined));
     }
 
     @Transactional(readOnly = true)
@@ -293,6 +386,7 @@ public class TicketService {
         List<UUID> ids = jdbc.queryForList("""
                 select f.id from files f where f.created_at < ?
                   and not exists (select 1 from ticket_photos p where p.file_id = f.id)
+                  and not exists (select 1 from fault_types ft where ft.photo_file_id = f.id)
                 """, UUID.class, java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(1))));
         ids.forEach(id -> files.deleteAsSystem(id, "unattached upload older than 24 hours"));
         return ids.size();
@@ -315,10 +409,16 @@ public class TicketService {
 
     private Ticket requireViewable(UUID id, UUID me) {
         Ticket t = tickets.findById(id).orElseThrow(() -> ApiException.notFound("Ticket"));
-        if (t.getReporterId().equals(me) || canManage(t) || viewerChecks.stream().anyMatch(c -> c.canView(id, me))) {
+        if (t.getReporterId().equals(me) || canManage(t) || viewerChecks.stream().anyMatch(c -> c.canView(id, me)) || joinedMeToo(id, me)) {
             return t;
         }
         throw ApiException.notFound("Ticket"); // 404, not 403: don't confirm the ticket exists
+    }
+
+    /** A student who tapped "Me too" can follow the report (not see the reporter's details: those are staff-only). */
+    private boolean joinedMeToo(UUID ticketId, UUID me) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from ticket_me_too where ticket_id = ? and user_id = ?)", Boolean.class, ticketId, me));
     }
 
     private boolean canManage(Ticket t) {
@@ -362,17 +462,37 @@ public class TicketService {
                     rs -> { photoCounts.put(rs.getObject(1, UUID.class), rs.getInt(2)); },
                     page.stream().map(Ticket::getId).toArray());
         }
+        Map<UUID, Integer> meToo = new java.util.HashMap<>();
+        if (!page.isEmpty()) {
+            String in = page.stream().map(x -> "?").collect(Collectors.joining(","));
+            jdbc.query("select ticket_id, count(*) from ticket_me_too where ticket_id in (" + in + ") group by ticket_id",
+                    rs -> { meToo.put(rs.getObject(1, UUID.class), rs.getInt(2)); },
+                    page.stream().map(Ticket::getId).toArray());
+        }
+        Map<UUID, String> faultNames = faultNames();
         Instant now = Instant.now();
         return t -> new TicketSummary(t.getId(), t.label(), t.getStatus(), t.getPriority(),
                 t.getCategoryId() == null ? null : categoryNames.get(t.getCategoryId()), t.isTriageConfirmed(),
                 roomInfo(t.getRoom()), t.getSpot(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(now),
-                photoCounts.getOrDefault(t.getId(), 0));
+                photoCounts.getOrDefault(t.getId(), 0), t.getFaultTypeId() == null ? null : faultNames.get(t.getFaultTypeId()),
+                meToo.getOrDefault(t.getId(), 0));
+    }
+
+    private Map<UUID, String> faultNames() {
+        Map<UUID, String> m = new java.util.HashMap<>();
+        faults.list(null, true).forEach(f -> m.put(f.id(), f.name()));
+        return m;
     }
 
     private TicketDetail detail(Ticket t, UUID viewer) {
         boolean isReporter = t.getReporterId().equals(viewer);
-        User reporter = users.findById(t.getReporterId()).orElse(null);
-        String phone = people.resident(t.getReporterId()).map(Resident::getPhone).orElse(null);
+        boolean manages = canManage(t);
+        // The reporter's name and phone are for staff; a "me too" student following the report doesn't get them.
+        boolean staff = isReporter || manages || viewerChecks.stream().anyMatch(c -> c.canView(t.getId(), viewer));
+        User reporter = staff ? users.findById(t.getReporterId()).orElse(null) : null;
+        String phone = staff ? people.resident(t.getReporterId()).map(Resident::getPhone).orElse(null) : null;
+        Integer meToo = jdbc.queryForObject("select count(*) from ticket_me_too where ticket_id = ?", Integer.class, t.getId());
+        String fault = faults.find(t.getFaultTypeId()).map(FaultType::getName).orElse(null);
         String category = t.getCategoryId() == null ? null : Optional.of(campus.category(t.getCategoryId())).map(Category::getName).orElse(null);
         List<TicketStatusLogEntry> entries = log.findByTicketIdOrderByAtAsc(t.getId());
         Map<UUID, String> names = users.findAllById(entries.stream().map(TicketStatusLogEntry::getActorId)
@@ -385,6 +505,6 @@ public class TicketService {
                 reporter == null ? null : reporter.getFullName(), phone, windowsOf(t), t.getCategoryId(), category, t.getPriority(),
                 t.isTriageConfirmed(), t.getCreatedAt(), t.getDueAt(), t.isOverdue(Instant.now()), t.getFixedAt(), t.getClosedAt(),
                 t.getRating() == null ? null : t.getRating().intValue(), t.getRatingComment(), positions, history,
-                isReporter, canManage(t));
+                isReporter, manages, t.getFaultTypeId(), fault, meToo == null ? 0 : meToo);
     }
 }

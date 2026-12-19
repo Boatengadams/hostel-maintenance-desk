@@ -70,9 +70,18 @@ public class Ticket extends BaseEntity {
     @Column(length = 500)
     private String ratingComment;
 
+    /** The catalogue fault the student picked; null for "Something else". */
+    @Column(name = "fault_type_id")
+    private UUID faultTypeId;
+
     protected Ticket() {}
 
     public Ticket(UUID reporterId, Room room, String description, String spot, String preferredWindowsJson) {
+        this(reporterId, room, null, description, spot, preferredWindowsJson);
+    }
+
+    public Ticket(UUID reporterId, Room room, UUID faultTypeId, String description, String spot, String preferredWindowsJson) {
+        this.faultTypeId = faultTypeId;
         this.reporterId = reporterId;
         this.room = room;
         this.description = description.strip();
@@ -132,4 +141,6 @@ public class Ticket extends BaseEntity {
     public Instant getClosedAt() { return closedAt; }
     public Short getRating() { return rating; }
     public String getRatingComment() { return ratingComment; }
+
+    public UUID getFaultTypeId() { return faultTypeId; }
 }

@@ -21,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bagsgraphics.hmd.common.PageResponse;
 import com.bagsgraphics.hmd.file.FileService.FileContent;
+import com.bagsgraphics.hmd.ticket.TicketDtos.BatchReportRequest;
 import com.bagsgraphics.hmd.ticket.TicketDtos.CommentRequest;
 import com.bagsgraphics.hmd.ticket.TicketDtos.ConfirmRequest;
 import com.bagsgraphics.hmd.ticket.TicketDtos.ReportRequest;
+import com.bagsgraphics.hmd.ticket.TicketDtos.SimilarTicket;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketDetail;
 import com.bagsgraphics.hmd.ticket.TicketDtos.TicketSummary;
 
@@ -41,6 +43,32 @@ public class TicketController {
     @PreAuthorize("hasAuthority('tickets:report')")
     public TicketDetail report(@Valid @RequestBody ReportRequest req) {
         return tickets.report(req);
+    }
+
+    /** Several faults at once; one ticket each. */
+    @PostMapping("/api/tickets/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('tickets:report')")
+    public java.util.List<TicketDetail> reportMany(@Valid @RequestBody BatchReportRequest req) {
+        return tickets.reportMany(req.items(), req.preferredWindows());
+    }
+
+    @GetMapping("/api/tickets/similar")
+    @PreAuthorize("hasAuthority('tickets:report')")
+    public java.util.List<SimilarTicket> similar(@RequestParam UUID faultTypeId) {
+        return tickets.similar(faultTypeId);
+    }
+
+    @PostMapping("/api/tickets/{id}/me-too")
+    @PreAuthorize("hasAuthority('tickets:report')")
+    public SimilarTicket meToo(@PathVariable UUID id) {
+        return tickets.meToo(id);
+    }
+
+    /** Managers and artisans: other faults in the same room. */
+    @GetMapping("/api/tickets/{id}/room-history")
+    public java.util.List<TicketSummary> roomHistory(@PathVariable UUID id) {
+        return tickets.roomHistory(id);
     }
 
     @GetMapping("/api/tickets/mine")

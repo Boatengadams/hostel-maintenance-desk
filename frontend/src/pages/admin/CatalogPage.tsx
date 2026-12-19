@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../../lib/api";
 import { hallTheme } from "../../lib/hallTheme";
-import { priorityLabel, type Category, type Hostel, type Priority, type Room } from "../../lib/hmd";
-import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, Input, PageHeader, PillTabs, Select, SkeletonRows, Table, Td, THead, Th, Tr, useToast } from "../../ui";
+import { priorityLabel, type Category, type Fault, type Hostel, type Priority, type Room } from "../../lib/hmd";
+import { FaultPicture } from "../../features/report/FaultTile";
+import { matchFaults } from "../../features/report/FaultPicker";
+import { Badge, Button, Card, Checkbox, Dialog, ErrorState, Field, Input, PageHeader, PillTabs, Select, SkeletonRows, Table, Td, Textarea, THead, Th, Tr, useToast } from "../../ui";
 
-type Tab = "hostels" | "trades" | "times" | "managers";
+type Tab = "hostels" | "faults" | "trades" | "times" | "managers";
 
 /** FR16/FR19/NFR6: places, trades, overdue times and manager scope are data, edited here. */
 export function CatalogPage() {
@@ -19,6 +21,7 @@ export function CatalogPage() {
         onChange={setTab}
         options={[
           { value: "hostels", label: "Hostels & rooms" },
+          { value: "faults", label: "Faults" },
           { value: "trades", label: "Trades" },
           { value: "times", label: "Overdue times" },
           { value: "managers", label: "Managers" },
@@ -26,6 +29,7 @@ export function CatalogPage() {
       />
       <div className="mt-4">
         {tab === "hostels" && <Hostels />}
+        {tab === "faults" && <Faults />}
         {tab === "trades" && <Trades />}
         {tab === "times" && <Times />}
         {tab === "managers" && <Managers />}
@@ -214,6 +218,188 @@ function Rooms({ hostelId }: { hostelId: string }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** The fault catalogue students pick from: name, trade, usual urgency, search words, icon and photo. */
+function Faults() {
+  const faults = useQuery({ queryKey: ["admin", "faults"], queryFn: () => api<Fault[]>("/api/admin/faults") });
+  const [editing, setEditing] = useState<Fault | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const list = faults.data ? matchFaults(faults.data, query) : [];
+  return (
+    <Card title="Faults students pick from" actions={<Button size="sm" onClick={() => setEditing("new")}>Add fault</Button>}>
+      <p className="mb-3 text-sm text-ink-muted">
+        Picking a fault sets the trade and usual urgency. The student's details and photos can only raise the urgency. Search words are the everyday
+        words students type (e.g. “no current”).
+      </p>
+      <Input aria-label="Search faults" placeholder="Search faults" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-3" />
+      {faults.isPending ? (
+        <SkeletonRows />
+      ) : faults.isError ? (
+        <ErrorState message={errorMessage(faults.error)} />
+      ) : (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {list.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                onClick={() => setEditing(f)}
+                className="lift press flex w-full items-center gap-3 rounded-control border border-line bg-surface p-2 text-left hover:border-accent/50"
+              >
+                <FaultPicture fault={f} className="size-14 shrink-0 rounded-lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{f.name}</span>
+                  <span className="block text-xs text-ink-muted">
+                    {f.category} · {priorityLabel[f.defaultPriority]}
+                    {f.photoUrl ? "" : " · no photo yet"}
+                  </span>
+                </span>
+                {!f.active && <Badge>Hidden</Badge>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && <FaultDialog fault={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </Card>
+  );
+}
+
+const PRIORITIES: Priority[] = ["EMERGENCY", "HIGH", "MEDIUM", "LOW"];
+
+function FaultDialog({ fault, onClose }: { fault: Fault | null; onClose: () => void }) {
+  const cats = useQuery({ queryKey: ["admin", "categories"], queryFn: () => api<Category[]>("/api/admin/categories") });
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [name, setName] = useState(fault?.name ?? "");
+  const [categoryId, setCategoryId] = useState(fault?.categoryId ?? "");
+  const [priority, setPriority] = useState<Priority>(fault?.defaultPriority ?? "MEDIUM");
+  const [keywords, setKeywords] = useState(fault?.keywords.join(", ") ?? "");
+  const [icon, setIcon] = useState(fault?.icon ?? "tool");
+  const [credit, setCredit] = useState(fault?.photoCredit ?? "");
+  const [order, setOrder] = useState(fault?.sortOrder ?? 500);
+  const [active, setActive] = useState(fault?.active ?? true);
+  const [current, setCurrent] = useState(fault);
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["admin", "faults"] });
+    void qc.invalidateQueries({ queryKey: ["faults"] });
+  };
+  const save = useMutation({
+    mutationFn: () => {
+      const body = {
+        name,
+        categoryId,
+        defaultPriority: priority,
+        keywords: keywords.split(",").map((k) => k.trim()).filter(Boolean),
+        icon,
+        photoCredit: credit,
+        sortOrder: order,
+        active,
+      };
+      return current ? api<Fault>(`/api/admin/faults/${current.id}`, { method: "PUT", body }) : api<Fault>("/api/admin/faults", { method: "POST", body });
+    },
+    onSuccess: (f) => {
+      toast.success("Fault saved.");
+      setCurrent(f);
+      refresh();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const photo = useMutation({
+    mutationFn: (file: File | null) => {
+      if (!current) throw new Error("Save the fault first.");
+      if (!file) return api<Fault>(`/api/admin/faults/${current.id}/photo`, { method: "DELETE" });
+      const fd = new FormData();
+      fd.append("file", file);
+      return api<Fault>(`/api/admin/faults/${current.id}/photo`, { method: "POST", body: fd });
+    },
+    onSuccess: (f) => {
+      setCurrent(f);
+      refresh();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={current ? `Edit ${current.name}` : "Add fault"}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button loading={save.isPending} disabled={!name.trim() || !categoryId} onClick={() => save.mutate()}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Field label="Fault name" hint="As students would say it, e.g. Toilet blocked or overflowing">
+          {(a) => <Input {...a} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Trade">
+            {(a) => (
+              <Select {...a} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">Choose…</option>
+                {cats.data?.filter((c) => c.active).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Usual urgency">
+            {(a) => (
+              <Select {...a} value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+                {PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {priorityLabel[p]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+        <Field label="Search words" hint="Comma-separated everyday words, e.g. no current, light off">
+          {(a) => <Textarea {...a} rows={2} value={keywords} onChange={(e) => setKeywords(e.target.value)} />}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Icon (shown when there's no photo)" hint="e.g. toilet, plug, door, fan">
+            {(a) => <Input {...a} value={icon} maxLength={30} onChange={(e) => setIcon(e.target.value)} />}
+          </Field>
+          <Field label="Order in the list">{(a) => <Input {...a} type="number" value={order} onChange={(e) => setOrder(Number(e.target.value))} />}</Field>
+        </div>
+        <Checkbox label="Show to students" checked={active} onChange={(e) => setActive(e.target.checked)} />
+        <div className="flex items-start gap-4 border-t border-line pt-4">
+          <FaultPicture fault={{ name, icon, photoUrl: current?.photoUrl ?? null }} className="size-24 shrink-0 rounded-xl" />
+          <div className="flex flex-1 flex-col gap-2">
+            {current ? (
+              <>
+                <label className="press w-fit cursor-pointer rounded-full border border-line-strong px-4 py-2 text-sm font-semibold">
+                  {photo.isPending ? "Uploading…" : current.photoUrl ? "Replace photo" : "Upload photo"}
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => photo.mutate(e.target.files?.[0] ?? null)} />
+                </label>
+                {current.photoUrl?.startsWith("/api/") && (
+                  <Button variant="ghost" size="sm" className="w-fit" onClick={() => photo.mutate(null)}>
+                    Remove uploaded photo
+                  </Button>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-ink-muted">Save the fault first, then add its photo.</p>
+            )}
+            <Field label="Photo credit and licence" hint="Use your own photos or free-licence ones, e.g. Photo: Ama K., own work">
+              {(a) => <Input {...a} value={credit} maxLength={300} onChange={(e) => setCredit(e.target.value)} />}
+            </Field>
+          </div>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 
