@@ -13,7 +13,7 @@ Quality level: **Full** (bg-quality-gates). Run on 19 December 2026 on the devel
 ## 1. Automated tests
 | Suite | Command | Result |
 |---|---|---|
-| Backend: unit + integration on real Postgres (Testcontainers), coverage gate ≥70% per service | `cd backend && ./mvnw verify` | 83 tests, 0 failures; all coverage checks met |
+| Backend: unit + integration on real Postgres (Testcontainers), coverage gate ≥70% per service | `cd backend && ./mvnw verify` | 89 tests, 0 failures; all coverage checks met |
 | Frontend: unit + component (Vitest, MSW) | `cd frontend && pnpm lint && pnpm typecheck && pnpm test && pnpm build` | 24 tests pass; lint and types clean; build OK |
 | End to end (Playwright, running stack) | `E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… pnpm e2e --workers=1` | 7 pass, 3 skipped (the multi-browser tests run once, as they open their own phone and laptop browsers) |
 
@@ -63,7 +63,7 @@ An independent review (`/code-review high`) of the whole build (`0cf3d11..HEAD`)
   - photo previews leaked memory
 
 ## 3. Security
-An independent review (`security-reviewer` agent, read-only) of the whole repository found **no critical or high issues**. Its medium and low findings, and what was done (each fix has a test, re-run on 19 December 2026: backend 83 pass, frontend 24 pass, e2e 7 pass):
+An independent review (`security-reviewer` agent, read-only) of the whole repository found **no critical or high issues**. Its medium and low findings, and what was done (each fix has a test, re-run on 19 December 2026: backend 89 pass, frontend 24 pass, e2e 7 pass):
 
 | # | Finding | Fix | Test |
 |---|---|---|---|
@@ -71,12 +71,14 @@ An independent review (`security-reviewer` agent, read-only) of the whole reposi
 | M2 | Text from users or the AI could carry scam content to artisans and students (names with links; AI text with phone numbers, links or money) | Names: letters, spaces and `.'-` only. AI text has links, phone numbers and amounts removed; tools reach the artisan only after a manager confirms the triage | `AuthFlowTest.overlongPasswordsAndLinkNamesAreRefusedCleanly`, `TriageCleanTest` |
 | M3 | Uploads not attached to a ticket stayed forever; any signed-in role could upload without limit | Only residents upload, 30 per day; unattached uploads deleted after 24 h by the nightly job | `FileTest.onlyResidentsUploadAndThereIsADailyCap`, `TicketTest.unattachedUploadsAndOldAiExcerptsArePurged` |
 | M4 | Password guessing was limited only per IP, which also locks out a whole campus NAT | Per-account limit: 10 failures in 15 min, then 429 for that account only; per-IP sign-in limit raised 6× | `AuthFlowTest.tenWrongPasswordsLockThatAccountNotEveryone`, `RateLimitFilterTest` |
+| M4b | (automatic security scan of the M4 fix) parallel guesses could pass the check together; flooding made-up emails could evict a real account's count; a lockout could only be waited out | `LoginAttempts`: an attempt is counted before the password check (atomic) and forgiven on success; real accounts and unknown emails are kept apart, pruned by time not size; a password reset lifts the lockout | `LoginAttemptsTest` (64 parallel guesses → exactly 10 allowed; 12,000 made-up emails can't evict a real account), `AuthFlowTest.forgotAndResetPassword` |
 | L1 | Passwords over 72 bytes were silently cut by bcrypt | Refused with `password_too_long` | `AuthFlowTest.overlongPasswordsAndLinkNamesAreRefusedCleanly` |
 | L2 | Mail defaulted to console mode, which would log reset links in production | Default is SMTP; console mode logs a warning | config review |
 | L3 | Photos kept their EXIF data (can include GPS) when small enough to skip re-encoding | Always re-encoded in the browser | code review |
 | L5 | AI input excerpts were kept forever | Cleared after 12 months by the nightly job | `TicketTest.unattachedUploadsAndOldAiExcerptsArePurged` |
 | L4 | Access tokens stay valid up to 15 min after a role change | **Accepted** (short lifetime; refresh is checked against the live account) | – |
 | L6 | Production settings: strong `JWT_SECRET`, HTTPS in front of nginx, real SMTP, backups | **Goes into the handover checklist** (`docs/handover.md`) | – |
+| L8 | Anyone who knows a student's email can lock that account for 15 minutes with 10 wrong passwords (the price of a per-account limit) | **Accepted for now**: it ends by itself, a password reset ends it at once, and per-IP limits slow one attacker. Softer options (a delay instead of a block) are listed in the handover | – |
 | L7 | Forgot-password answers slightly faster for unknown emails (timing could reveal an account) | **Not fixed**: low risk (KNUST emails are guessable anyway, the endpoint is rate-limited) | – |
 
 Also checked by the reviewer: every endpoint has a permission check or service-layer ownership check; refresh cookie is httpOnly, SameSite=Strict, rotated with reuse detection; uploads are checked by content, not by name; the AI prompt marks the report as data and its output is validated; no SQL built from strings.

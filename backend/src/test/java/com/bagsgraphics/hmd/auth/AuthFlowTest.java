@@ -101,6 +101,11 @@ class AuthFlowTest extends IntegrationTest {
     @Test
     void forgotAndResetPassword() throws Exception {
         User u = newUser();
+        // Someone locks the account by guessing; the owner's reset must still get them back in.
+        for (int i = 0; i < LoginAttempts.MAX_FAILURES; i++) {
+            mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"guess-%d\"}".formatted(u.getEmail(), i))).andExpect(status().isUnauthorized());
+        }
         mvc.perform(post("/api/auth/password/forgot").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + u.getEmail().toUpperCase() + "\"}")).andExpect(status().isAccepted());
         // Unknown emails get the same answer.
