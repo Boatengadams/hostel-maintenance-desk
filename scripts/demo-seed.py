@@ -46,6 +46,6 @@ for email, name, phone, trades in [
 call("POST", "/api/admin/users", {"email": "student@st.knust.edu.gh", "fullName": "Ama Serwaa", "password": demo_pw,
                                   "roleIds": [roles["RESIDENT"]]}, admin)
 student = call("POST", "/api/auth/login", {"email": "student@st.knust.edu.gh", "password": demo_pw})["accessToken"]
-room = next(r for r in call("GET", f"/api/hostels/{hostels['Asante Hall']}/rooms", token=student) if r["roomNo"] == "A05")
+room = next(r for r in call("GET", f"/api/hostels/{hostels['Unity Hall']}/rooms", token=student) if r["roomNo"] == "A05")
 call("PUT", "/api/residents/me", {"roomId": room["id"], "phone": "0249998888", "noticeAccepted": True}, student)
 print("Demo people ready: manager@hmd.test, electrician@hmd.test, plumber@hmd.test, carpenter@hmd.test, student@st.knust.edu.gh")

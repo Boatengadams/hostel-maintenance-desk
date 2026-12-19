@@ -133,6 +133,8 @@ The fixes are in commit `9c0c9e3`:
 | /signup | 1,904 ms | 1,728 ms | 0.016 |
 | /forgot-password | 2,148 ms | 1,980 ms | 0.014 |
 
+**After the KNUST photo replaced the drawn scene (19 Dec 2026):** the photo is now the largest paint. Same throttling, median of 3: /signup 1,904–2,064 ms, /forgot-password 1,936–1,988 ms, /login 1,960 ms (dark). /login light measured 2,504 and then 2,596 ms as the first page after the test browser starts; measured again after warm-up: 2,048–2,112 ms. CLS 0.010–0.016. Photo compressed to 86 KB (laptop) / 37 KB (phone). Watch: a cold first visit on a slow phone is close to the 2.5 s line.
+
 Input-to-paint was 24–26 ms (target < 200 ms).
 
 **API:** 1,000 requests from 20 concurrent clients over the main read endpoints (queue, my tickets, day sheet, unread count, insights) gave 0 errors and 212 requests/s.

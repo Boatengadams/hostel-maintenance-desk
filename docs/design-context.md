@@ -48,7 +48,8 @@ MaintainX and UpKeep were read only as text: their feature lists and navigation.
 - **Name:** "Hostel Maintenance Desk" (BAGS kept it). We make a simple wordmark; there's no logo from the students.
 - **Text:** from the students' brief: demo report "sparks from the socket beside my bed", ticket number format HMD-0042, statuses, the six-step flow.
 - **Photos:** none. Faults are shown with the students' own photos inside the app, so the interface needs no stock images.
-- **Hall names:** the demo data uses invented halls (Asante Hall, Volta Hostel). **Still owed:** real hall names and room lists for a pilot, from the hall office.
+- **Hall names (updated 19 Dec 2026):** the demo data now uses the six real KNUST traditional halls of residence: Queen Elizabeth II, Unity, Independence, Republic, University and Africa Halls (names from knust.edu.gh; all six mixed since 2018/19). **Still owed:** the real blocks and room numbers for a pilot, from each hall office (the demo blocks A–C, rooms 01–12, are placeholders), and which private hostels/GUSSS blocks to add.
+- **People:** demo people keep invented names. Real staff or student names are personal data and need their consent (CLAUDE.md rule 3).
 
 ## 5. Motion
 **Small.** Forms, queues and a dashboard on weak networks:
@@ -76,4 +77,5 @@ Three directions are in [design-directions.html](design-directions.html). **Deci
 - **Logo:** an HM monogram. H and M share their middle stem, and the H's crossbar lands at the M's centre point, so one line runs through both letters. White on a glossy coral tile (and bare in white on the navy badge). Used in the app, the sign-in screens and the favicon.
 - **Sign-in screens** follow BAGS's floating-glass reference (a rounded frame over a blurred copy of the scene, glass pills and cards floating on it, a round badge on the frame's edge). The scene is an original drawing of a hostel block at dusk whose windows switch on one by one, one flickering before it steadies. No stock photo: nothing to download, and it stays small on mobile data. A real photo of a KNUST hall can replace it once the client supplies one.
 - **Pointer motion is a lift**, not a light: buttons and links rise and grow slightly on hover; cards rise and tip toward the pointer; the scene drifts against the pointer for depth.
+- **Sign-in photo (19 Dec 2026, BAGS):** the KNUST main entrance (the eagle on the KNUST pillar), supplied by BAGS, replaces the drawn scene. Two web sizes (86 KB, 37 KB). **Rights not yet confirmed:** before the repo goes public or the system is delivered, confirm permission to use this photo (or replace it with one BAGS takes), and confirm KNUST is happy for its name and entrance to appear.
 

@@ -128,7 +128,7 @@ class PeopleTest extends IntegrationTest {
                 .andExpect(jsonPath("$.room.roomNo").value("B03"));
         mvc.perform(put("/api/residents/me").header("Authorization", bearer(t)).contentType(MediaType.APPLICATION_JSON)
                 .content(body.formatted(roomId(HALL_B, "C10"), "+233 50 111 2222", false)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.room.hostelName").value("Volta Hostel"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.room.hostelName").value("Queen Elizabeth II Hall"));
         // Staff can't use the resident endpoints.
         mvc.perform(get("/api/residents/me").header("Authorization", bearer(token(newArtisan("Plumbing").getEmail(), PASSWORD))))
                 .andExpect(status().isForbidden());

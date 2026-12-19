@@ -24,7 +24,7 @@ class CampusTest extends IntegrationTest {
     void anySignedInUserSeesActiveHostelsRoomsAndCategories() throws Exception {
         String t = token(newResident(HALL_A, "A01").getEmail(), PASSWORD);
         mvc.perform(get("/api/hostels").header("Authorization", bearer(t))).andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.name=='Asante Hall')]").exists());
+                .andExpect(jsonPath("$[?(@.name=='Unity Hall')]").exists());
         mvc.perform(get("/api/hostels/" + HALL_A + "/rooms").header("Authorization", bearer(t))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(36))
                 .andExpect(jsonPath("$[0].roomNo").value("A01"));

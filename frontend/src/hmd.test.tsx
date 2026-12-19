@@ -5,14 +5,14 @@ import { formatPhone, formatWindow, stepIndex } from "./lib/hmd";
 import { HttpResponse, artisan, http, manager, server, student } from "./test/server";
 import { renderApp } from "./test/render";
 
-const room = { id: "r1", hostelId: "h1", hostelName: "Asante Hall", block: "A", roomNo: "A05", capacity: 4, active: true };
+const room = { id: "r1", hostelId: "h1", hostelName: "Unity Hall", block: "A", roomNo: "A05", capacity: 4, active: true };
 const ticket = {
   id: "t1",
   number: "HMD-0042",
   status: "FIXED",
   description: "Sparks from the socket beside my bed",
   spot: "Socket beside the bed",
-  room: { roomId: "r1", hostelId: "h1", hostel: "Asante Hall", block: "A", roomNo: "A05" },
+  room: { roomId: "r1", hostelId: "h1", hostel: "Unity Hall", block: "A", roomNo: "A05" },
   reporterName: "Ama Mensah",
   reporterPhone: "+233241234567",
   preferredWindows: [{ start: "2026-12-18T10:00:00Z", end: "2026-12-18T12:00:00Z" }],
@@ -68,7 +68,7 @@ describe("student", () => {
     let profile: Record<string, unknown> | null = null;
     server.use(
       http.get("*/api/residents/me", () => (profile ? HttpResponse.json(profile) : HttpResponse.json({ code: "not_found" }, { status: 404 }))),
-      http.get("*/api/hostels", () => HttpResponse.json([{ id: "h1", name: "Asante Hall", area: null, active: true }])),
+      http.get("*/api/hostels", () => HttpResponse.json([{ id: "h1", name: "Unity Hall", area: null, active: true }])),
       http.get("*/api/hostels/h1/rooms", () => HttpResponse.json([room])),
       http.put("*/api/residents/me", async ({ request }) => {
         profile = { room, phone: "+233241234567", noticeAcceptedAt: "2026-12-17T00:00:00Z", ...(await request.json() as object) };
@@ -78,7 +78,7 @@ describe("student", () => {
     );
     renderApp("/", student);
     expect(await screen.findByRole("heading", { name: "Where do you live?" })).toBeInTheDocument();
-    await screen.findByRole("option", { name: "Asante Hall" });
+    await screen.findByRole("option", { name: "Unity Hall" });
     await userEvent.selectOptions(screen.getByLabelText("Hostel or hall"), "h1");
     await screen.findByRole("option", { name: "A" });
     await userEvent.selectOptions(screen.getByLabelText("Block"), "A");
@@ -142,7 +142,7 @@ describe("student", () => {
 describe("manager and artisan", () => {
   it("manager sees the queue with overdue tickets flagged", async () => {
     server.use(
-      http.get("*/api/hostels", () => HttpResponse.json([{ id: "h1", name: "Asante Hall", area: null, active: true }])),
+      http.get("*/api/hostels", () => HttpResponse.json([{ id: "h1", name: "Unity Hall", area: null, active: true }])),
       http.get("*/api/manage/queue", () =>
         HttpResponse.json({
           items: [{ id: "t1", number: "HMD-0042", status: "OPEN", priority: "EMERGENCY", category: "Electrical", triageConfirmed: false, room: ticket.room, spot: "Socket", createdAt: ticket.createdAt, dueAt: null, overdue: true, photoCount: 1 }],
@@ -173,7 +173,7 @@ describe("manager and artisan", () => {
 
   it("artisan moves a job forward and must say what was fixed", async () => {
     const job = { bookingId: "b1", ticketId: "t1", number: "HMD-0042", status: "IN_PROGRESS", visitStart: "2026-12-18T10:00:00Z", visitEnd: "2026-12-18T12:00:00Z",
-      hostel: "Asante Hall", block: "A", roomNo: "A05", spot: "Socket", description: "Sparks", category: "Electrical", priority: "EMERGENCY",
+      hostel: "Unity Hall", block: "A", roomNo: "A05", spot: "Socket", description: "Sparks", category: "Electrical", priority: "EMERGENCY",
       tools: "Socket, tester", studentName: "Ama Mensah", studentPhone: "+233241234567", photoCount: 0 };
     let update: unknown;
     server.use(

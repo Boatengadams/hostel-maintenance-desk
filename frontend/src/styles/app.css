@@ -268,7 +268,7 @@
     border-color 250ms ease;
 }
 
-/* ===================== Sign-in scene =====================
+/* ===================== Sign-in screens =====================
  * Light glass that stays light in both colour modes (it floats over the same dusk scene either way). */
 .glass-pill {
   background: rgb(241 247 253 / 0.78);
@@ -331,20 +331,11 @@
 }
 @keyframes spin { to { rotate: 1turn; } }
 
-/* The hostel's windows switch on one by one; one flickers (a fault) before it steadies. */
-.win { opacity: 0.12; animation: win-on 700ms var(--d, 600ms) ease-out forwards; }
-.win-off { opacity: 0.12; }
-@keyframes win-on { to { opacity: 1; } }
-.win-fix { animation: win-fix 1800ms 2400ms linear forwards; }
-@keyframes win-fix {
-  0% { opacity: 0.12; }
-  10% { opacity: 0.9; }
-  14% { opacity: 0.2; }
-  26% { opacity: 0.85; }
-  30% { opacity: 0.15; }
-  60% { opacity: 0.15; }
-  75%, 100% { opacity: 1; }
+/* The entrance photo eases in from a slight zoom, once. */
+@keyframes photo-settle {
+  from { transform: scale(1.12); }
 }
+.photo-settle { animation: photo-settle 2400ms var(--ease-spring) both; }
 /* Depth: layers drift against the pointer (further = less), springing back when it leaves. */
 .depth-1, .depth-2, .depth-3 { transition: transform 1100ms var(--ease-spring); }
 .parallax .depth-1 { transform: translate(calc(var(--px, 0) * -10px), calc(var(--py, 0) * -6px)); }
@@ -354,7 +345,7 @@
 @media (prefers-reduced-motion: reduce) {
   .frame-in, .rise-in, .settle-in, .word-rise, .badge-in { animation: fade-only 200ms ease-out both !important; }
   .badge-ring::before { animation: none; }
-  .win, .win-fix { animation: none; opacity: 1; }
+  .photo-settle { animation: none; }
   .parallax .depth-1, .parallax .depth-2, .parallax .depth-3 { transform: none; }
 }
 

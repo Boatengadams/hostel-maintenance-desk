@@ -44,7 +44,7 @@ public class Room extends BaseEntity {
         this.active = active;
     }
 
-    /** e.g. "Asante Hall, Block A, Room A07" */
+    /** e.g. "Unity Hall, Block A, Room A07" */
     public String label() {
         return hostel.getName() + ", Block " + block + ", Room " + roomNo;
     }

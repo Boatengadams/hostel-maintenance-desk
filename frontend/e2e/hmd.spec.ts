@@ -22,7 +22,7 @@ async function seed(api: APIRequestContext) {
   const admin = await token(api, ADMIN_EMAIL, ADMIN_PASSWORD);
   const auth = { Authorization: `Bearer ${admin}` };
   const hostels = await (await api.get("/api/hostels", { headers: auth })).json();
-  const hall = hostels.find((h: { name: string }) => h.name === "Asante Hall");
+  const hall = hostels.find((h: { name: string }) => h.name === "Unity Hall");
   const cats = await (await api.get("/api/categories", { headers: auth })).json();
   const electrical = cats.find((c: { name: string }) => c.name === "Electrical").id;
   const roles = await (await api.get("/api/admin/roles", { headers: auth })).json();
