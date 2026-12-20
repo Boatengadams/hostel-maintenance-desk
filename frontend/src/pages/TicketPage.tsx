@@ -49,7 +49,7 @@ export function TicketPage() {
         <Icon name="back" className="size-4" /> Back
       </Link>
 
-      <section className="rounded-card border border-line bg-surface p-5 shadow-card">
+      <section className="surface-card rounded-card border border-line bg-surface p-5 shadow-card">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-ink-subtle">{t.number}</span>
           <StatusBadge status={t.status} />

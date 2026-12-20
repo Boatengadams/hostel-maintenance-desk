@@ -1,5 +1,5 @@
 /**
- * Turns a hall's own colours (any #rrggbb an admin picks) into the app's theme tokens, for light and dark mode.
+ * Turns a hall's own colours (any #rrggbb an admin picks) into the app's theme tokens (light only).
  * Every text pair is forced to WCAG AA here, so no hall colour can make the app unreadable:
  *   - chrome (header band, sidebar, tab bar) = the hall's darker colour, darkened until white text is at least 7:1
  *   - highlights on that chrome = the hall's lighter colour, adjusted until at least 4.5:1 on it
@@ -47,7 +47,6 @@ function pick(bg: string, min: number, ...candidates: (string | null)[]) {
 }
 
 const LIGHT = { canvas: "#e1edf9", surface: "#e8f1fb" };
-const DARK = { canvas: "#0b0e22", surface: "#151a36" };
 const INK = "#111111";
 
 type Var =
@@ -62,7 +61,7 @@ type Var =
   | "--color-on-accent";
 export type ThemeVars = Record<Var, string>;
 
-export function hallTheme(primary: string, secondary?: string | null): { light: ThemeVars; dark: ThemeVars } {
+export function hallTheme(primary: string, secondary?: string | null): { light: ThemeVars } {
   const c1 = primary.toLowerCase();
   const c2 = secondary?.toLowerCase() || null;
   const [darker, lighter] = c2 ? (luminance(c2) < luminance(c1) ? [c2, c1] : [c1, c2]) : [c1, null];
@@ -83,13 +82,6 @@ export function hallTheme(primary: string, secondary?: string | null): { light: 
   for (let t = 0.98; contrast(accent, soft) < 4.5 && t <= 1.0001; t += 0.02) soft = mix(c1, LIGHT.canvas, t);
   const hover = luminance(accent) < 0.05 ? mix(accent, "#ffffff", 0.16) : mix(accent, "#000000", 0.14);
 
-  // Dark mode: buttons in the hall's lighter colour (or a lightened primary), dark text on them.
-  // 5:1 (not just 4.5) leaves room for its tinted background to stay AA too.
-  const dAccent = ensure(ensure(lighter ?? c1, DARK.canvas, 5), DARK.surface, 5);
-  const dOn = pick(dAccent, 4.5, INK, "#ffffff");
-  let dSoft = mix(dAccent, DARK.surface, 0.8);
-  for (let t = 0.82; contrast(dAccent, dSoft) < 4.5 && t <= 1.0001; t += 0.02) dSoft = mix(dAccent, DARK.surface, t);
-
   const shared = {
     "--color-brand": brand,
     "--color-brand-2": brand2,
@@ -105,20 +97,12 @@ export function hallTheme(primary: string, secondary?: string | null): { light: 
       "--color-accent-soft": soft,
       "--color-on-accent": onAccent,
     },
-    dark: {
-      ...shared,
-      "--color-brand": mix(brand, "#000000", 0.2),
-      "--color-accent": dAccent,
-      "--color-accent-hover": mix(dAccent, "#ffffff", 0.15),
-      "--color-accent-soft": dSoft,
-      "--color-on-accent": dOn,
-    },
   };
 }
 
-/** The CSS that applies a hall theme to the whole page (light, plus the dark-mode block). */
+/** The CSS that applies a hall theme to the whole page (light only). */
 export function hallThemeCss(primary: string, secondary?: string | null) {
   const t = hallTheme(primary, secondary);
   const block = (v: ThemeVars) => Object.entries(v).map(([k, val]) => `${k}:${val};`).join("");
-  return `:root{${block(t.light)}}@media (prefers-color-scheme: dark){:root{${block(t.dark)}}}`;
+  return `:root{${block(t.light)}}`;
 }

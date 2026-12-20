@@ -19,7 +19,7 @@ interface Report {
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-card border border-line bg-surface p-4 shadow-card">
+    <div className="surface-card rounded-card border border-line bg-surface p-4 shadow-card">
       <p className="text-sm text-ink-muted">{label}</p>
       <p className="mt-1 text-3xl font-bold tracking-tight">{value}</p>
       {hint && <p className="mt-0.5 text-xs text-ink-subtle">{hint}</p>}

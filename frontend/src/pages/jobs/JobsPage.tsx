@@ -90,7 +90,7 @@ function JobCard({ job }: { job: Job }) {
   const needsNote = (a: Action) => a === "FIXED" || a === "CANNOT_ATTEND";
 
   return (
-    <article className="rounded-card border border-line bg-surface p-4 shadow-card">
+    <article className="surface-card rounded-card border border-line bg-surface p-4 shadow-card">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-lg font-bold">{formatWindow(job.visitStart, job.visitEnd).split(", ")[1]}</p>

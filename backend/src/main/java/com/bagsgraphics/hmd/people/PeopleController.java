@@ -70,6 +70,13 @@ public class PeopleController {
     }
 
     // ---------- resident profile ----------
+    /** The halls the signed-in manager looks after (for their hall's colours). Admins (all halls) get an empty list. */
+    @GetMapping("/api/manage/my-hostels")
+    @PreAuthorize("hasAuthority('tickets:manage')")
+    public java.util.List<java.util.UUID> myHostels() {
+        return people.managedHostelIdsOfCurrentUser().map(java.util.List::copyOf).orElse(java.util.List.of());
+    }
+
     @GetMapping("/api/residents/me")
     @PreAuthorize("hasAuthority('tickets:report')")
     public ResidentDto me() {

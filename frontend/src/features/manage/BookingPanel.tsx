@@ -153,7 +153,7 @@ export function BookingPanel({ ticket, current }: { ticket: TicketDetail; curren
               </a>
             )}
             {result && (
-              <a href={result.whatsAppToArtisan} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#25d366] font-semibold text-[#0a6b38] dark:text-[#5fe08f]">
+              <a href={result.whatsAppToArtisan} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-[#25d366] font-semibold text-[#0a6b38]">
                 <Icon name="whatsapp" className="size-5" />
                 WhatsApp {result.booking.artisanName}
               </a>

@@ -4,7 +4,7 @@ import { cn } from "./cn";
 /** Scrolls sideways on narrow screens instead of breaking the page layout. */
 export function Table({ caption, children }: { caption: string; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+    <div className="surface-card overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         {children}

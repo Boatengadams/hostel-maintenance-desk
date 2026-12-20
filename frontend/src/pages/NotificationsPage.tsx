@@ -54,7 +54,7 @@ export function NotificationsPage() {
         <EmptyState title="No notifications yet" description="Updates about your work will appear here." />
       ) : (
         <>
-          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+          <ul className="surface-card divide-y divide-line rounded-card border border-line bg-surface">
             {list.data.items.map((n) => (
               <li key={n.id} className={cn("flex flex-wrap items-start justify-between gap-3 px-5 py-4", !n.read && "bg-accent-soft/40")}>
                 <div className="min-w-0">

@@ -29,7 +29,7 @@ export function ArtisansPage() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {q.data.map((a) => (
-            <li key={a.id} className="rounded-card border border-line bg-surface p-4 shadow-card">
+            <li key={a.id} className="surface-card rounded-card border border-line bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">{a.fullName}</p>

@@ -14,7 +14,7 @@ const halls: [string, string, string | null][] = [
 
 describe("hall themes always stay readable (WCAG AA)", () => {
   it.each(halls)("%s", (_, primary, secondary) => {
-    const { light, dark } = hallTheme(primary, secondary);
+    const { light } = hallTheme(primary, secondary);
     // White text on the chrome; highlights on the chrome.
     expect(contrast("#ffffff", light["--color-brand"])).toBeGreaterThanOrEqual(7);
     expect(contrast(light["--color-accent-bright"], light["--color-brand"])).toBeGreaterThanOrEqual(4.5);
@@ -23,12 +23,6 @@ describe("hall themes always stay readable (WCAG AA)", () => {
     expect(contrast(light["--color-accent"], "#e1edf9")).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light["--color-accent"], "#e8f1fb")).toBeGreaterThanOrEqual(4.5);
     expect(contrast(light["--color-accent"], light["--color-accent-soft"])).toBeGreaterThanOrEqual(4.5);
-    // Dark mode.
-    expect(contrast("#ffffff", dark["--color-brand"])).toBeGreaterThanOrEqual(7);
-    expect(contrast(dark["--color-on-accent"], dark["--color-accent"])).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark["--color-accent"], "#0b0e22")).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark["--color-accent"], "#151a36")).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(dark["--color-accent"], dark["--color-accent-soft"])).toBeGreaterThanOrEqual(4.5);
   });
 
   it("University Hall reads as yellow and black", () => {
@@ -41,6 +35,6 @@ describe("hall themes always stay readable (WCAG AA)", () => {
 
   it("writes plain CSS variables only", () => {
     const css = hallThemeCss("#7b1e3a");
-    expect(css).toMatch(/^:root\{(--[a-z0-9-]+:#[0-9a-f]{6};)+\}@media \(prefers-color-scheme: dark\)\{:root\{(--[a-z0-9-]+:#[0-9a-f]{6};)+\}\}$/);
+    expect(css).toMatch(/^:root\{(--[a-z0-9-]+:#[0-9a-f]{6};)+\}$/);
   });
 });

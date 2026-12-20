@@ -276,4 +276,14 @@ class PeopleTest extends IntegrationTest {
         mvc.perform(put("/api/admin/artisans/" + art.getId()).header("Authorization", bearer(adminToken())).contentType(MediaType.APPLICATION_JSON)
                 .content(body.formatted(categoryId("Plumbing"), true))).andExpect(status().isOk());
     }
+
+    @Test
+    void managersSeeTheirOwnHallsOnly() throws Exception {
+        String m = token(newManager(HALL_A).getEmail(), PASSWORD);
+        mvc.perform(get("/api/manage/my-hostels").header("Authorization", bearer(m)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0]").value(HALL_A.toString()));
+        mvc.perform(get("/api/manage/my-hostels").header("Authorization", bearer(adminToken()))).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/manage/my-hostels").header("Authorization", bearer(token(newResident(HALL_A, "C08").getEmail(), PASSWORD))))
+                .andExpect(status().isForbidden());
+    }
 }
