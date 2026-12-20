@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ public class VercelBlobStorageService implements StorageService {
     private final String blobBase;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    @Autowired
     public VercelBlobStorageService(@Value("${BLOB_READ_WRITE_TOKEN:}") String token) {
         this(token, "https://vercel.com/api/blob", null);
     }
