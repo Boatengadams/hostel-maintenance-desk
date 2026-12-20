@@ -10,8 +10,9 @@ import org.springframework.stereotype.Service;
 
 import com.bagsgraphics.hmd.common.AppProperties;
 
-/** Stores files under STORAGE_LOCAL_DIR (a Docker volume in production). */
+/** Stores files under STORAGE_LOCAL_DIR (a Docker volume). The default unless STORAGE_DRIVER=vercel-blob. */
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.storage.driver", havingValue = "local", matchIfMissing = true)
 public class LocalStorageService implements StorageService {
 
     private final Path root;

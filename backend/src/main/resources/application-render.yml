@@ -1,0 +1,17 @@
+# Production on Render (SPRING_PROFILES_ACTIVE=render), behind Vercel (which proxies /api) and Render's own proxy.
+server:
+  tomcat:
+    remoteip:
+      # Vercel overwrites X-Forwarded-For with the visitor's real IP, so trust the proxy chain to find it.
+      # Known limit (docs/deploy.md): someone calling the Render address directly can still fake it to dodge
+      # per-IP limits; per-account limits (wrong passwords, uploads) still hold.
+      internal-proxies: ".*"
+spring:
+  mail:
+    # Resend (smtp.resend.com, port 587): login + STARTTLS
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000

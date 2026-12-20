@@ -77,6 +77,8 @@ app:
     mode: ${MAIL_MODE:smtp}
     from: ${MAIL_FROM:no-reply@localhost}
   storage:
+    # local (disk, default) or vercel-blob (private Vercel Blob store; needs BLOB_READ_WRITE_TOKEN)
+    driver: ${STORAGE_DRIVER:local}
     local-dir: ${STORAGE_LOCAL_DIR:./data/uploads}
     max-bytes: ${STORAGE_MAX_BYTES:5242880}
     allowed-types: ${STORAGE_ALLOWED_TYPES:image/png,image/jpeg,image/webp,application/pdf}
