@@ -89,11 +89,12 @@ class CampusTest extends IntegrationTest {
     @Test
     void hallsCarryTheirOwnColours() throws Exception {
         String t = token(newResident(HALL_A, "A02").getEmail(), PASSWORD);
-        // Demo: University Hall is yellow and black; a hall without colours has none.
+        // Demo: University Hall is yellow and black; Republic Hall is green with no second colour.
         mvc.perform(get("/api/hostels").header("Authorization", bearer(t))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.name=='University Hall')].colorPrimary").value("#f5c400"))
                 .andExpect(jsonPath("$[?(@.name=='University Hall')].colorSecondary").value("#111111"))
-                .andExpect(jsonPath("$[?(@.name=='Republic Hall')].colorPrimary").value(org.hamcrest.Matchers.contains((Object) null)));
+                .andExpect(jsonPath("$[?(@.name=='Republic Hall')].colorPrimary").value("#1e7b3c"))
+                .andExpect(jsonPath("$[?(@.name=='Republic Hall')].colorSecondary").value(org.hamcrest.Matchers.contains((Object) null)));
 
         String a = adminToken();
         String name = "Colour Hall " + UUID.randomUUID().toString().substring(0, 6);
