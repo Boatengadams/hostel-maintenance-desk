@@ -186,8 +186,8 @@ flowchart LR
   end
   A -->|HTTPS, optional| C[Claude API]
   A -->|SMTP| M[Email provider]
-  P -. wa.me link .-> W[WhatsApp on the user's phone]
-  D -. nightly encrypted backup .-> B[(Off-site backup)]
+  P -.->|"wa.me link"| W["WhatsApp on the user's phone"]
+  D -.->|"nightly encrypted backup"| B[("Off-site backup")]
 ```
 nginx needs `proxy_buffering off` on `/api/live` so events aren't held back.
 
