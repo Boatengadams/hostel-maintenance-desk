@@ -7,6 +7,10 @@ server:
       # per-IP limits; per-account limits (wrong passwords, uploads) still hold.
       internal-proxies: ".*"
 spring:
+  main:
+    # Render's free plan has a tenth of a CPU: build beans on first use so the server starts in time.
+    # Scheduled jobs and the admin bootstrap are marked @Lazy(false), so they still start straight away.
+    lazy-initialization: true
   mail:
     # Resend (smtp.resend.com, port 587): login + STARTTLS
     properties:

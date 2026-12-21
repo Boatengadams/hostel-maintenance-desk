@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * NFR2: pushes "ticket-changed" events to open screens (server-sent events). One instance only;
  * with several API instances, fan out through Postgres LISTEN/NOTIFY.
  */
+// Scheduled jobs and start-up work must run even when the app starts lazily (render profile).
+@Lazy(false)
 @Component
 public class LiveHub {
 

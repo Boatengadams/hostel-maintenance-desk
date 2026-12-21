@@ -2,10 +2,13 @@ package com.bagsgraphics.hmd.ticket;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** Background jobs: auto-close (FR17) hourly, photo retention (NFR8) daily. */
+// Scheduled jobs and start-up work must run even when the app starts lazily (render profile).
+@Lazy(false)
 @Component
 public class TicketJobs {
 

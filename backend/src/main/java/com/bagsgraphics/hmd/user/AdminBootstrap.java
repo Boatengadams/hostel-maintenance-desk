@@ -2,6 +2,7 @@ package com.bagsgraphics.hmd.user;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bagsgraphics.hmd.common.AppProperties;
 
 /** Creates the first admin from BOOTSTRAP_ADMIN_* when the users table is empty. */
+// Scheduled jobs and start-up work must run even when the app starts lazily (render profile).
+@Lazy(false)
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 
