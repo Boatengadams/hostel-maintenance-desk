@@ -262,7 +262,7 @@ sequenceDiagram
   participant D as Database
   M->>A: POST /booking {artisan, date, 10:00}
   A->>A: Triage confirmed? Artisan active and skilled in category?
-  A->>D: Mark old booking not current; insert booking [10:00,12:00)
+  A->>D: Mark old booking not current, then insert booking 10:00 to 12:00
   alt no overlap
     D-->>A: ok
     A->>D: ticket OPEN to BOOKED, log
